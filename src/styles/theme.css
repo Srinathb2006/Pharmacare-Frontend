@@ -1,5 +1,4 @@
 @theme {
-  /* Healthcare Color System - Emerald & Soft Teal */
   --color-primary: #059669;
   --color-primary-hover: #047857;
   --color-primary-light: #D1FAE5;
@@ -10,12 +9,11 @@
   --color-secondary-light: #CCFBF1;
   --color-secondary-foreground: #ffffff;
 
-  /* Background & Surfaces */
   --color-background: #F9FAFB;
   --color-background-secondary: #F3F4F6;
   --color-foreground: #111827;
 
-  /* Glassmorphism & Cards */
+  
   --color-card: rgba(255, 255, 255, 0.85);
   --color-card-solid: #ffffff;
   --color-card-foreground: #111827;
@@ -24,7 +22,7 @@
   --color-popover: rgba(255, 255, 255, 0.95);
   --color-popover-foreground: #111827;
 
-  /* Status Colors */
+ 
   --color-success: #10B981;
   --color-success-light: #D1FAE5;
   --color-success-foreground: #ffffff;
@@ -40,14 +38,14 @@
   --color-destructive: #EF4444;
   --color-destructive-foreground: #ffffff;
 
-  /* Neutral Colors */
+  
   --color-muted: #F3F4F6;
   --color-muted-foreground: #6B7280;
 
   --color-accent: #ECFDF5;
   --color-accent-foreground: #065F46;
 
-  /* Borders & Inputs */
+ 
   --color-border: #E5E7EB;
   --color-border-light: #F3F4F6;
   --color-input: transparent;
@@ -58,27 +56,27 @@
 
   --color-ring: #059669;
 
-  /* Chart Colors */
+ 
   --color-chart-1: #059669;
   --color-chart-2: #14B8A6;
   --color-chart-3: #8B5CF6;
   --color-chart-4: #F59E0B;
   --color-chart-5: #3B82F6;
 
-  /* Radius Aliases (Remapped for v4 naming) */
+  
   --radius-sm: 0.5rem;
   --radius-md: 0.625rem;
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
   --radius-2xl: 1.5rem;
 
-  /* Shadows */
+ 
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.06), 0 4px 6px -2px rgba(0, 0, 0, 0.03);
   --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
 
-  /* Sidebar Specifics */
+  
   --color-sidebar: rgba(255, 255, 255, 0.9);
   --color-sidebar-foreground: #374151;
   --color-sidebar-primary: #059669;
@@ -90,7 +88,7 @@
 }
 
 :root {
-  /* Backwards compatibility for raw CSS var() usage */
+  
   --primary: var(--color-primary);
   --primary-hover: var(--color-primary-hover);
   --background: var(--color-background);
@@ -126,7 +124,7 @@
   }
 }
 
-/* Custom Utilities */
+
 @utility glass {
   background: var(--color-card);
   backdrop-filter: blur(12px);

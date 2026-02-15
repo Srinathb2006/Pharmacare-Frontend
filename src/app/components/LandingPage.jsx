@@ -60,7 +60,7 @@ export function LandingPage({ onNavigateToLogin }) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden font-sans selection:bg-emerald-100 selection:text-emerald-900">
-      {/* Background Orbs */}
+      
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-[-10rem] right-[-10rem] w-[40rem] h-[40rem] bg-emerald-200/30 rounded-full blur-[100px] animate-pulse" />
         <div className="absolute top-[30%] left-[-15rem] w-[35rem] h-[35rem] bg-cyan-200/20 rounded-full blur-[100px] animate-pulse duration-700" />
@@ -96,10 +96,7 @@ export function LandingPage({ onNavigateToLogin }) {
         <div className="relative mb-12">
           <div className="absolute inset-0 bg-emerald-400 blur-3xl opacity-20 animate-pulse" />
           <div className="relative bg-white p-2 rounded-full shadow-2xl border border-emerald-50">
-            <div className="bg-emerald-50 text-emerald-600 px-6 py-2 rounded-full flex items-center gap-2 text-sm font-bold tracking-wide">
-              <Sparkles className="w-4 h-4" />
-              <span>NEXT-GEN PHARMACY OS</span>
-            </div>
+           
           </div>
         </div>
 

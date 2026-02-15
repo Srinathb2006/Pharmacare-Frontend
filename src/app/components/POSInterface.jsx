@@ -256,7 +256,7 @@ export function POSInterface() {
                         </button>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-slate-900">₹{(item.price * item.quantity).toFixed(2)}</div>
+                        <div className="text-sm font-bold text-slate-700">₹{(item.price * item.quantity).toFixed(2)}</div>
                       </div>
                     </div>
                   </div>

@@ -20,7 +20,6 @@ export function StaffManagement() {
   const { users, registerStaff, deleteStaff, updateStaffStatus } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
 
-  // Form State
   const [newStaff, setNewStaff] = useState({
     name: "",
     email: "",

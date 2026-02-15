@@ -43,7 +43,7 @@ export function LoginPage({ onNavigateBack }) {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-teal-50 relative overflow-hidden p-6 font-sans">
-      {/* Background Orbs */}
+      
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-[-10rem] right-[-10rem] w-[30rem] h-[30rem] bg-emerald-200/40 rounded-full blur-[100px] animate-pulse" />
         <div className="absolute bottom-[-10rem] left-[-10rem] w-[30rem] h-[30rem] bg-teal-200/40 rounded-full blur-[100px] animate-pulse duration-1000" />

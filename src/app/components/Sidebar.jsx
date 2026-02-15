@@ -53,7 +53,7 @@ export function Sidebar({ currentView, onViewChange, isOpen, onClose }) {
 
   return (
     <>
-      {/* Backdrop for mobile */}
+      
       {isOpen && (
         <div
           className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 lg:hidden transition-opacity duration-300"
@@ -67,7 +67,7 @@ export function Sidebar({ currentView, onViewChange, isOpen, onClose }) {
         ${isCollapsed ? "lg:w-20" : "lg:w-[260px]"}
         w-[280px]
       `}>
-        {/* Mobile Close Button */}
+       
         <button
           className="lg:hidden absolute top-4 right-4 p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-xl transition-all duration-200 hover:scale-110 active:scale-95"
           onClick={onClose}

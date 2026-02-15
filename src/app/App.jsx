@@ -28,7 +28,7 @@ function Layout() {
   const isLandingPage = location.pathname === '/';
   const isLoginPage = location.pathname === '/login';
 
-  // If on landing or login page, just render the outlet without the sidebar/layout structure
+
   if (isLandingPage || isLoginPage) {
     return <Outlet />;
   }
@@ -60,7 +60,7 @@ function Layout() {
       />
 
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Mobile Header */}
+        
         <header className="lg:hidden flex items-center justify-between px-6 py-4 bg-white border-b border-slate-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-emerald-200">

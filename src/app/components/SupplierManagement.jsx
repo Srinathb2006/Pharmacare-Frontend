@@ -29,7 +29,6 @@ export function SupplierManagement() {
   const [showDelete, setShowDelete] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
 
-  // Data State
   const [suppliers, setSuppliers] = useState(suppliersData);
   const [orders, setOrders] = useState(purchaseOrders);
   const [payments, setPayments] = useState([
@@ -37,7 +36,7 @@ export function SupplierManagement() {
     { id: "PAY004", po: "PO001", supplier: "MedSupply Co", date: "-", amount: 5400, method: "-", status: "Pending" }
   ]);
 
-  // Form States
+  
   const [newSupplier, setNewSupplier] = useState({ name: "", contact: "", email: "", address: "", profitMargin: "" });
   const [newPO, setNewPO] = useState({ supplier: "", amount: "", items: "", date: "" });
 

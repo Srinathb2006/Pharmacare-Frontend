@@ -132,7 +132,7 @@ export function ReportsAnalytics() {
               </div>
               <div>
                 <div className="text-[0.65rem] font-black text-slate-400 uppercase tracking-widest leading-none">Total Sales</div>
-                <div className="text-3xl font-black text-slate-900 tracking-tight mt-1">₹{totalSales.toLocaleString()}</div>
+                <div className="text-2xl font-black text-slate-900 tracking-tight mt-1">₹{totalSales.toLocaleString()}</div>
               </div>
             </div>
 
@@ -142,7 +142,7 @@ export function ReportsAnalytics() {
               </div>
               <div>
                 <div className="text-[0.65rem] font-black text-slate-400 uppercase tracking-widest leading-none">Total Transactions</div>
-                <div className="text-3xl font-black text-slate-900 tracking-tight mt-1">{totalTransactions.toLocaleString()}</div>
+                <div className="text-2xl font-black text-slate-900 tracking-tight mt-1">{totalTransactions.toLocaleString()}</div>
               </div>
             </div>
 
@@ -152,7 +152,7 @@ export function ReportsAnalytics() {
               </div>
               <div>
                 <div className="text-[0.65rem] font-black text-slate-400 uppercase tracking-widest leading-none">Average Ticket</div>
-                <div className="text-3xl font-black text-slate-900 tracking-tight mt-1">₹{avgTicket.toFixed(0)}</div>
+                <div className="text-2xl font-black text-slate-900 tracking-tight mt-1">₹{avgTicket.toFixed(0)}</div>
               </div>
             </div>
           </div>
