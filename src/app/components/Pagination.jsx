@@ -64,7 +64,7 @@ export function Pagination({
         <div className="flex items-center gap-3 pr-3 border-r border-slate-200">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Rows:</span>
           <select
-            className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer"
+            className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
             value={rowsPerPage}
             onChange={(e) => {
               onRowsPerPageChange(Number(e.target.value));

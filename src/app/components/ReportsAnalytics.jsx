@@ -33,7 +33,7 @@ export function ReportsAnalytics() {
       batch: item.batchNo,
       expiry: item.expiry,
       quantity: item.quantity,
-      value: item.quantity * item.price
+      value: item.quantity * (item.unitPrice || item.price || 0)
     }));
 
   const [tab, setTab] = useState("sales");
@@ -66,7 +66,7 @@ export function ReportsAnalytics() {
         <div className="space-y-2">
           <label className="text-[0.65rem] font-black text-slate-400 uppercase tracking-widest ml-1">Report Type</label>
           <select
-            className="w-full h-14 px-5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all appearance-none cursor-pointer"
+            className="w-full h-14 px-5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
             value={reportType}
             onChange={(e) => setReportType(e.target.value)}
           >

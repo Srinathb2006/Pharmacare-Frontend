@@ -28,35 +28,37 @@ export function StaffManagement() {
     password: ""
   });
 
-  const handleAddStaff = () => {
+  const handleAddStaff = async () => {
     if (!newStaff.name || !newStaff.email || !newStaff.password) {
       toast.error("Please fill in all required fields");
       return;
     }
 
-    registerStaff(newStaff);
-    setShowAdd(false);
-    setNewStaff({
-      name: "",
-      email: "",
-      phone: "",
-      role: "pharmacist",
-      password: ""
-    });
-  };
-
-
-  const handleDeleteStaff = (staff) => {
-    if (window.confirm(`Are you sure you want to remove ${staff.name}?`)) {
-      deleteStaff(staff.id);
-      toast.success(`${staff.name} has been removed`);
+    try {
+      await registerStaff(newStaff);
+      setShowAdd(false);
+      setNewStaff({
+        name: "",
+        email: "",
+        phone: "",
+        role: "pharmacist",
+        password: ""
+      });
+    } catch (error) {
+      // toast is already handled in registerStaff
     }
   };
 
-  const toggleStatus = (id, name, status) => {
+
+  const handleDeleteStaff = async (staff) => {
+    if (window.confirm(`Are you sure you want to remove ${staff.name}?`)) {
+      await deleteStaff(staff.id);
+    }
+  };
+
+  const toggleStatus = async (id, name, status) => {
     const newStatus = status === "Active" ? "Inactive" : "Active";
-    updateStaffStatus(id, newStatus);
-    toast.success(`${name} is now ${newStatus}`);
+    await updateStaffStatus(id, newStatus);
   };
 
   return (
@@ -78,8 +80,8 @@ export function StaffManagement() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {[
           { label: "Total Staff", val: users.length, icon: Users, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Active Staff", val: users.filter(s => s.status === "Active").length, icon: UserCheck, color: "text-emerald-600", bg: "bg-emerald-50" },
-          { label: "Admin Staff", val: users.filter(s => s.role === "admin").length, icon: Shield, color: "text-amber-600", bg: "bg-amber-50" }
+          { label: "Active Staff", val: users.filter(s => s && String(s.status).toLowerCase() === "active").length, icon: UserCheck, color: "text-emerald-600", bg: "bg-emerald-50" },
+          { label: "Admin Staff", val: users.filter(s => s && String(s.role).toLowerCase() === "admin").length, icon: Shield, color: "text-amber-600", bg: "bg-amber-50" }
         ].map((stat, i) => (
           <div key={i} className="bg-white p-7 rounded-[2.5rem] border border-slate-100 flex items-center gap-6 shadow-sm shadow-slate-200/50 group hover:shadow-xl transition-all">
             <div className={`w-16 h-16 rounded-2xl flex items-center justify-center ${stat.bg} ${stat.color} shadow-lg shadow-slate-100 group-hover:scale-110 transition-transform`}>
@@ -113,12 +115,12 @@ export function StaffManagement() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {users.map((staff) => (
-                <tr key={staff.id} className="hover:bg-slate-50/30 transition-colors">
+              {users.map((staff, index) => (
+                <tr key={staff.id || index} className="hover:bg-slate-50/30 transition-colors">
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 bg-slate-900 text-white rounded-full flex items-center justify-center font-bold text-sm shadow-xl shadow-slate-200">
-                        {staff.name[0]}
+                        {staff.name ? staff.name[0] : "?"}
                       </div>
                       <div>
                         <div className="font-bold text-slate-900 tracking-tight">{staff.name}</div>
@@ -136,7 +138,7 @@ export function StaffManagement() {
                     <span className="px-3 py-1.5 bg-slate-100 text-slate-500 rounded-xl text-[0.65rem] font-bold uppercase tracking-widest border border-slate-200 shadow-sm">{staff.role}</span>
                   </td>
                   <td className="px-8 py-6 text-center">
-                    <span className={`px-4 py-1 rounded-full text-[0.65rem] font-bold uppercase tracking-widest ${(staff.status || 'Active') === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                    <span className={`px-4 py-1 rounded-full text-[0.65rem] font-bold uppercase tracking-widest ${String(staff.status || 'Active').toLowerCase() === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
                       }`}>
                       {staff.status || 'Active'}
                     </span>
@@ -148,7 +150,7 @@ export function StaffManagement() {
                         onClick={() => toggleStatus(staff.id, staff.name, staff.status)}
                         title="Change Operational Status"
                       >
-                        {staff.status === "Active" ? <UserX size={18} /> : <UserCheck size={18} />}
+                        {String(staff.status || 'Active').toLowerCase() === "active" ? <UserX size={18} /> : <UserCheck size={18} />}
                       </button>
                       <button
                         className="p-2.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all rounded-xl border border-transparent hover:border-rose-100 shadow-sm hover:shadow-md"

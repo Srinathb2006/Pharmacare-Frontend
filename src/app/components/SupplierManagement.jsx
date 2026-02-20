@@ -1,96 +1,260 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Truck,
   Plus,
   Phone,
   Mail,
-  Trash2
+  Trash2,
+  Printer,
+  X,
+  CreditCard
 } from "lucide-react";
 import { Pagination } from "./Pagination.jsx";
 import { toast } from "sonner";
-
-const suppliersData = [
-  { id: "1", name: "MedSupply Co", contact: "+1 234-567-8900", email: "contact@medsupply.com", address: "123 Medical St, Health City", profitMargin: 5, status: "Active" },
-  { id: "2", name: "PharmaDist", contact: "+1 234-567-8901", email: "sales@pharmadist.com", address: "456 Pharma Ave, Med Town", profitMargin: 3, status: "Active" },
-  { id: "3", name: "HealthCare Ltd", contact: "+1 234-567-8902", email: "orders@healthcare.com", address: "789 Care Blvd, Wellness City", profitMargin: 4, status: "Active" },
-  { id: "4", name: "GlobalMed Inc", contact: "+1 234-567-8903", email: "info@globalmed.com", address: "321 Global Way, Med Center", profitMargin: 2, status: "Inactive" }
-];
-
-const purchaseOrders = [
-  { id: "PO001", supplier: "MedSupply Co", orderDate: "2024-12-10", expectedDate: "2024-12-20", status: "Pending", totalAmount: 5400, items: 12 },
-  { id: "PO002", supplier: "PharmaDist", orderDate: "2024-12-12", expectedDate: "2024-12-18", status: "Partial", totalAmount: 3200, items: 8 },
-  { id: "PO003", supplier: "HealthCare Ltd", orderDate: "2024-12-08", expectedDate: "2024-12-15", status: "Received", totalAmount: 7800, items: 15 }
-];
+import { api, paymentService } from "../services/api";
+import { loadRazorpay } from "../utils/razorpay.js";
+import { useAuth } from "../contexts/AuthContext.jsx";
 
 export function SupplierManagement() {
+  const { user } = useAuth();
   const [tab, setTab] = useState("suppliers");
   const [showAdd, setShowAdd] = useState(false);
   const [showPO, setShowPO] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
 
-  const [suppliers, setSuppliers] = useState(suppliersData);
-  const [orders, setOrders] = useState(purchaseOrders);
-  const [payments, setPayments] = useState([
-    { id: "PAY001", po: "PO003", supplier: "HealthCare Ltd", date: "2024-12-15", amount: 7800, method: "Bank Transfer", status: "Paid" },
-    { id: "PAY004", po: "PO001", supplier: "MedSupply Co", date: "-", amount: 5400, method: "-", status: "Pending" }
-  ]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [payments, setPayments] = useState([]);
 
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [currentPO, setCurrentPO] = useState(null);
+  const [currentPayment, setCurrentPayment] = useState(null);
+
+  useEffect(() => {
+    fetchSuppliers();
+    fetchOrders();
+    fetchPayments();
+  }, []);
+
+  const fetchSuppliers = async () => {
+    try {
+      const data = await api.get('/api/suppliers');
+      setSuppliers(data || []);
+    } catch (error) {
+      console.error("Failed to fetch suppliers:", error);
+    }
+  };
+
+  const fetchOrders = async () => {
+    try {
+      const data = await api.get('/api/purchase-orders');
+      if (Array.isArray(data)) {
+        setOrders(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch orders:", error);
+      // Fallback to empty if backend is not ready
+      setOrders([]);
+    }
+  };
+
+  const fetchPayments = async () => {
+    try {
+      const data = await paymentService.getPayments();
+      if (Array.isArray(data)) {
+        // Only show supplier payments
+        setPayments(data.filter(p => p.type === 'SUPPLIER'));
+      } else {
+        setPayments([]);
+      }
+    } catch (error) {
+      // Gracefully handle if payment service doesn't have a list endpoint yet
+      if (!error.message?.includes('404')) {
+        console.error("Failed to fetch payments:", error);
+      }
+      setPayments([]);
+    }
+  };
+
+  const handlePOPayment = async (po) => {
+    setIsProcessing(true);
+    try {
+      const sdkLoaded = await loadRazorpay();
+      if (!sdkLoaded) {
+        toast.error("Razorpay SDK failed to load");
+        setIsProcessing(false);
+        return;
+      }
+
+      // Create Razorpay Order
+      const order = await paymentService.createOrder({
+        amount: po.totalAmount,
+        currency: "INR",
+        referenceId: po.id.toString(),
+        type: "SUPPLIER"
+      });
+
+      const supplier = suppliers.find(s => s.id === po.supplierId);
+
+      const options = {
+        key: "rzp_test_SHGySvKW6ccU4C",
+        amount: order.amount * 100,
+        currency: order.currency || "INR",
+        name: "PharmaCare Procurement",
+        description: `Payment for PO: ${po.poNumber || po.id}`,
+        order_id: order.razorpayOrderId,
+        handler: async (response) => {
+          try {
+            await paymentService.verifyPayment({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature
+            });
+
+            // Update PO Status to PAID via PUT /api/purchase-orders/{id}/mark-paid
+            try {
+              await api.put(`/api/purchase-orders/${po.id}/mark-paid`, {});
+            } catch (e) {
+              console.error("Status update failed:", e);
+              // Fallback to UI update if endpoint missing or failing
+              setOrders(prev => prev.map(o => o.id === po.id ? { ...o, status: "PAID" } : o));
+            }
+
+            toast.success("Payment successful");
+            const paymentDetails = {
+              transactionId: response.razorpay_payment_id,
+              date: new Date().toLocaleString(),
+              amount: po.totalAmount,
+              payee: user?.username || user?.name || "Inventory Manager",
+              company: supplier?.name || "Unknown Company"
+            };
+            setCurrentPO(po);
+            setCurrentPayment(paymentDetails);
+            setShowReceipt(true);
+            
+            // Proactively update local payments state if fetch might fail
+            setPayments(prev => [
+              {
+                id: response.razorpay_payment_id,
+                referenceId: po.id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                amount: po.totalAmount,
+                status: "SUCCESS",
+                type: "SUPPLIER",
+                createdAt: new Date().toISOString()
+              },
+              ...prev
+            ]);
+
+            fetchOrders();
+            fetchPayments();
+          } catch (err) {
+            toast.error("Verification failed: " + err.message);
+          } finally {
+            setIsProcessing(false);
+          }
+        },
+        prefill: {
+          name: user?.name,
+          email: user?.email,
+        },
+        theme: { color: "#10b981" },
+        modal: {
+          ondismiss: () => setIsProcessing(false)
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (error) {
+      toast.error(error.message || "Failed to initiate payment");
+      setIsProcessing(false);
+    }
+  };
+
+  const handlePrintReceipt = (p, po, supplier) => {
+    setCurrentPO(po);
+    setCurrentPayment({
+      transactionId: p.razorpayPaymentId || p.transactionId || p.id || "PRE-VERIFIED",
+      date: p.createdAt ? new Date(p.createdAt).toLocaleString() : (p.date || new Date().toLocaleString()),
+      amount: p.amount || po?.totalAmount,
+      payee: user?.username || user?.name || "Inventory Manager",
+      company: supplier?.name || p.referenceId || "Supplier"
+    });
+    setShowReceipt(true);
+  };
   
-  const [newSupplier, setNewSupplier] = useState({ name: "", contact: "", email: "", address: "", profitMargin: "" });
-  const [newPO, setNewPO] = useState({ supplier: "", amount: "", items: "", date: "" });
+  const [newSupplier, setNewSupplier] = useState({ name: "", phone: "", email: "", address: "", margin: "" });
+  const [newPO, setNewPO] = useState({ supplierId: "", poNumber: "", totalAmount: "", eta: "", items: "", orderDate: new Date().toISOString().split('T')[0] });
 
-  const handleAddSupplier = () => {
-    if (!newSupplier.name || !newSupplier.contact) {
+  const handleAddSupplier = async () => {
+    if (!newSupplier.name || !newSupplier.phone) {
       toast.error("Please fill required fields");
       return;
     }
-    const id = (suppliers.length + 1).toString();
-    setSuppliers([...suppliers, { ...newSupplier, id, status: "Active", profitMargin: parseInt(newSupplier.profitMargin) || 0 }]);
-    toast.success("Supplier added successfully");
-    setShowAdd(false);
-    setNewSupplier({ name: "", contact: "", email: "", address: "", profitMargin: "" });
+    try {
+      const added = await api.post('/api/suppliers', {
+        ...newSupplier,
+        margin: parseFloat(newSupplier.margin) || 0.0,
+        status: "Active"
+      });
+      setSuppliers([...suppliers, added]);
+      toast.success("Supplier added successfully");
+      setShowAdd(false);
+      setNewSupplier({ name: "", phone: "", email: "", address: "", margin: "" });
+    } catch (error) {
+      toast.error(error.message || "Failed to add supplier");
+    }
   };
 
-  const handleCreatePO = () => {
-    if (!newPO.supplier || !newPO.amount) {
+  const handleCreatePO = async () => {
+    if (!newPO.supplierId || !newPO.totalAmount || !newPO.poNumber) {
       toast.error("Please fill required fields");
       return;
     }
-    const poId = `PO00${orders.length + 1}`;
-    const newOrder = {
-      id: poId,
-      supplier: newPO.supplier,
-      orderDate: newPO.date || new Date().toISOString().split('T')[0],
-      expectedDate: "-",
-      status: "Pending",
-      totalAmount: parseFloat(newPO.amount),
-      items: parseInt(newPO.items) || 0
-    };
-    setOrders([newOrder, ...orders]);
+    try {
+      // Clean totalAmount in case user added ₹ or commas
+      const cleanAmount = String(newPO.totalAmount).replace(/[^\d.]/g, '');
+      const amount = parseFloat(cleanAmount);
+      
+      if (isNaN(amount)) {
+        toast.error("Invalid amount entered");
+        return;
+      }
 
-    
-    const payId = `PAY00${payments.length + 1}`;
-    setPayments([{
-      id: payId,
-      po: poId,
-      supplier: newPO.supplier,
-      date: "-",
-      amount: parseFloat(newPO.amount),
-      method: "-",
-      status: "Pending"
-    }, ...payments]);
-
-    toast.success("Purchase order created");
-    setShowPO(false);
-    setNewPO({ supplier: "", amount: "", items: "", date: "" });
+      const order = await api.post('/api/purchase-orders', {
+        poNumber: newPO.poNumber,
+        supplierId: newPO.supplierId,
+        totalAmount: amount,
+        orderDate: newPO.orderDate,
+        eta: newPO.eta || null,
+        items: newPO.items || "", // Back to String as per your entity
+        status: "PENDING"
+      });
+      setOrders([order, ...orders]);
+      toast.success("Purchase order created");
+      setShowPO(false);
+      setNewPO({ supplierId: "", poNumber: "", totalAmount: "", eta: "", items: "", orderDate: new Date().toISOString().split('T')[0] });
+    } catch (error) {
+      console.error("Failed to create PO:", error);
+      const detail = error.message || "Internal server error";
+      toast.error(`Creation failed: ${detail}`);
+    }
   };
 
-  const confirmDelete = () => {
-    setSuppliers(suppliers.filter(s => s.id !== deleteId));
-    toast.success("Supplier deleted");
-    setShowDelete(false);
-    setDeleteId(null);
+  const confirmDelete = async () => {
+    try {
+      await api.delete(`/api/suppliers/${deleteId}`);
+      setSuppliers(suppliers.filter(s => s.id !== deleteId));
+      toast.success("Supplier deleted");
+      setShowDelete(false);
+      setDeleteId(null);
+    } catch (error) {
+      toast.error(error.message || "Failed to delete supplier");
+    }
   };
 
   const handlePay = (paymentId) => {
@@ -167,18 +331,18 @@ export function SupplierManagement() {
                         </div>
                       </td>
                       <td className="px-6 py-5 text-sm font-bold text-slate-600">
-                        <div className="flex items-center gap-2"><Phone size={14} className="text-slate-300" /> {s.contact}</div>
+                        <div className="flex items-center gap-2"><Phone size={14} className="text-slate-300" /> {s.phone || "N/A"}</div>
                       </td>
                       <td className="px-6 py-5 text-sm font-bold text-slate-600">
                         <div className="flex items-center gap-2"><Mail size={14} className="text-slate-300" /> {s.email}</div>
                       </td>
                       <td className="px-6 py-5 text-center">
-                        <span className="px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[0.65rem] font-bold tracking-widest">{s.profitMargin}%</span>
+                        <span className="px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[0.65rem] font-bold tracking-widest">{(s.margin || 0)}%</span>
                       </td>
                       <td className="px-6 py-5 text-center">
-                        <span className={`px-4 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-widest ${s.status === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
+                        <span className={`px-4 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-widest ${(s.status || "Active") === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
                           }`}>
-                          {s.status}
+                          {s.status || "Active"}
                         </span>
                       </td>
                       <td className="px-6 py-5">
@@ -237,26 +401,60 @@ export function SupplierManagement() {
                     <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Batch Size</th>
                     <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-right">Total Payable</th>
                     <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Status</th>
+                    <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {orders.map(po => (
-                    <tr key={po.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-5 text-[0.65rem] font-bold text-blue-500 uppercase tracking-widest">{po.id}</td>
-                      <td className="px-6 py-5 text-sm font-bold text-slate-900">{po.supplier}</td>
-                      <td className="px-6 py-5 text-sm font-bold text-slate-500 text-center">{po.orderDate}</td>
-                      <td className="px-6 py-5 text-sm font-bold text-slate-400 text-center italic">{po.expectedDate}</td>
-                      <td className="px-6 py-5 text-sm font-bold text-slate-600 text-center">{po.items} Items</td>
-                      <td className="px-6 py-5 text-sm font-bold text-slate-900 text-right">₹{po.totalAmount.toLocaleString()}</td>
-                      <td className="px-6 py-5 text-center">
-                        <span className={`px-4 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-widest ${po.status === "Received" ? "bg-emerald-100 text-emerald-700" :
-                          po.status === "Partial" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
-                          }`}>
-                          {po.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {orders.map(po => {
+                    const supplier = suppliers.find(s => s.id === po.supplierId);
+                    // Handle both string and array for items
+                    const itemCount = Array.isArray(po.items) 
+                      ? po.items.length 
+                      : (po.items ? po.items.split('\n').filter(line => line.trim()).length : 0);
+                    const isPending = String(po.status).toLowerCase() === "pending";
+                    return (
+                      <tr key={po.id} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-6 py-5 text-[0.65rem] font-bold text-blue-500 uppercase tracking-widest">{po.poNumber || po.id}</td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-900">{supplier?.name || "Unknown Supplier"}</td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-900 text-center">{po.orderDate}</td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-500 text-center italic">{po.eta || "N/A"}</td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-600 text-center">{itemCount} Items</td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-900 text-right">₹{po.totalAmount?.toLocaleString() || 0}</td>
+                        <td className="px-6 py-5 text-center">
+                          <span className={`px-4 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-widest ${String(po.status).toLowerCase() === "paid" ? "bg-emerald-100 text-emerald-700" :
+                            String(po.status).toLowerCase() === "received" ? "bg-blue-100 text-blue-700" :
+                            String(po.status).toLowerCase() === "partial" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500"
+                            }`}>
+                            {po.status || "PENDING"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-5 text-center">
+                          {isPending && (
+                            <button
+                              onClick={() => handlePOPayment(po)}
+                              disabled={isProcessing}
+                              className="px-4 py-1.5 bg-emerald-600 text-white rounded-lg text-[0.6rem] font-bold uppercase tracking-widest hover:bg-emerald-700 transition-all active:scale-95 disabled:opacity-50 flex items-center gap-2 mx-auto"
+                            >
+                              <CreditCard size={12} />
+                              {isProcessing ? "Processing..." : "Pay Now"}
+                            </button>
+                          )}
+                          {!isPending && String(po.status).toLowerCase() === "paid" && (
+                            <button 
+                              className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all mx-auto flex items-center justify-center"
+                              onClick={() => {
+                                const p = payments.find(pay => String(pay.referenceId) === String(po.id));
+                                handlePrintReceipt(p || {}, po, supplier);
+                              }}
+                              title="Print Receipt"
+                            >
+                              <Printer size={16} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -271,42 +469,55 @@ export function SupplierManagement() {
               <thead>
                 <tr>
                   <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Transaction ID</th>
-                  <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Linked PO</th>
+                  <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Company Name</th>
                   <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Payee</th>
                   <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Settled On</th>
                   <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-right">Amount</th>
-                
                   <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Status</th>
-                  <th className="px-6 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-right">Settlement</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {payments.map(p => (
-                  <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-5 text-[0.6rem] font-bold text-slate-400 uppercase tracking-widest">{p.id}</td>
-                    <td className="px-6 py-5 text-sm font-bold text-blue-500">{p.po}</td>
-                    <td className="px-6 py-5 text-sm font-bold text-slate-900">{p.supplier}</td>
-                    <td className="px-6 py-5 text-sm font-bold text-slate-500 text-center">{p.date}</td>
-                    <td className="px-6 py-5 text-sm font-bold text-slate-900 text-right">₹{p.amount.toLocaleString()}</td>
-                    
-                    <td className="px-6 py-5 text-center">
-                      <span className={`px-4 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-widest ${p.status === "Paid" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-                        }`}>
-                        {p.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-5 text-right">
-                      {p.status === "Pending" && (
-                        <button
-                          className="px-4 py-1.5 bg-slate-900 text-white text-[0.65rem] font-bold uppercase tracking-widest rounded-lg hover:bg-slate-800 transition-all active:scale-95 shadow-md shadow-slate-200"
-                          onClick={() => handlePay(p.id)}
-                        >
-                          Pay Now
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {(() => {
+                  // Merge real payments with virtual payments from PAID orders
+                  const virtualPayments = orders
+                    .filter(o => String(o.status).toLowerCase() === "paid")
+                    .map(o => {
+                      const exists = payments.some(p => String(p.referenceId) === String(o.id));
+                      if (exists) return null;
+                      return {
+                        id: `v-${o.id}`,
+                        referenceId: o.id,
+                        razorpayPaymentId: "PRE-VERIFIED",
+                        amount: o.totalAmount,
+                        status: "SUCCESS",
+                        createdAt: o.updatedAt || new Date().toISOString()
+                      };
+                    })
+                    .filter(Boolean);
+
+                  const allPayments = [...payments, ...virtualPayments];
+
+                  return allPayments.map(p => {
+                    const po = orders.find(o => String(o.id) === String(p.referenceId));
+                    const supplier = suppliers.find(s => s.id === po?.supplierId);
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-6 py-5 text-[0.6rem] font-bold text-slate-400 uppercase tracking-widest">{p.razorpayPaymentId || p.id}</td>
+                        <td className="px-6 py-5 text-sm font-bold text-blue-500">{supplier?.name || p.referenceId}</td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-900">{user?.username || user?.name || "Inventory Manager"}</td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-500 text-center">
+                          {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : "N/A"}
+                        </td>
+                        <td className="px-6 py-5 text-sm font-bold text-slate-900 text-right">₹{p.amount?.toLocaleString() || 0}</td>
+                        <td className="px-6 py-5 text-center">
+                          <span className={`px-4 py-1 rounded-full text-[0.6rem] font-bold uppercase tracking-widest ${String(p.status).toLowerCase() === "success" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                            {p.status || "PENDING"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  });
+                })()}
               </tbody>
             </table>
           </div>
@@ -332,8 +543,8 @@ export function SupplierManagement() {
                 <input
                   className="h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
                   placeholder="Contact Number"
-                  value={newSupplier.contact}
-                  onChange={e => setNewSupplier({ ...newSupplier, contact: e.target.value })}
+                  value={newSupplier.phone}
+                  onChange={e => setNewSupplier({ ...newSupplier, phone: e.target.value })}
                 />
                 <input
                   className="h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
@@ -352,8 +563,8 @@ export function SupplierManagement() {
                 type="number"
                 className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
                 placeholder="Profit margin (%)"
-                value={newSupplier.profitMargin}
-                onChange={e => setNewSupplier({ ...newSupplier, profitMargin: e.target.value })}
+                value={newSupplier.margin}
+                onChange={e => setNewSupplier({ ...newSupplier, margin: e.target.value })}
               />
             </div>
 
@@ -384,39 +595,54 @@ export function SupplierManagement() {
             </div>
 
             <div className="space-y-5">
-              <div className="relative">
-                <select
-                  className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all appearance-none cursor-pointer"
-                  value={newPO.supplier}
-                  onChange={e => setNewPO({ ...newPO, supplier: e.target.value })}
-                >
-                  <option value="">Select Supplier</option>
-                  {suppliers.filter(s => s.status === "Active").map(s => (
-                    <option key={s.id} value={s.name}>{s.name}</option>
-                  ))}
-                </select>
-                <div className="absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <Truck size={18} />
+              <input
+                className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
+                placeholder="PO Number (e.g. PO-2024-001)"
+                value={newPO.poNumber}
+                onChange={e => setNewPO({ ...newPO, poNumber: e.target.value })}
+              />
+              <select
+                className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
+                value={newPO.supplierId}
+                onChange={e => setNewPO({ ...newPO, supplierId: e.target.value })}
+              >
+                <option value="">Select Supplier</option>
+                {suppliers.filter(s => (s.status || "Active") === "Active").map(s => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1">
+                  <label className="text-[0.6rem] font-bold text-slate-400 uppercase ml-2">Order Date</label>
+                  <input
+                    type="date"
+                    className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
+                    value={newPO.orderDate}
+                    onChange={e => setNewPO({ ...newPO, orderDate: e.target.value })}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[0.6rem] font-bold text-slate-400 uppercase ml-2">Expected ETA</label>
+                  <input
+                    type="date"
+                    className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
+                    value={newPO.eta}
+                    onChange={e => setNewPO({ ...newPO, eta: e.target.value })}
+                  />
                 </div>
               </div>
-              <input
-                type="date"
-                className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
-                value={newPO.date}
-                onChange={e => setNewPO({ ...newPO, date: e.target.value })}
-              />
               <textarea
                 className="w-full p-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all resize-none h-32"
-                placeholder="Enter medicine name and quantities..."
+                placeholder="Enumerate items and required bulk quantities..."
                 value={newPO.items}
                 onChange={e => setNewPO({ ...newPO, items: e.target.value })}
               />
               <input
                 type="number"
                 className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
-                placeholder="Total Amount (₹)"
-                value={newPO.amount}
-                onChange={e => setNewPO({ ...newPO, amount: e.target.value })}
+                placeholder="Gross PO Value (₹)"
+                value={newPO.totalAmount}
+                onChange={e => setNewPO({ ...newPO, totalAmount: e.target.value })}
               />
             </div>
 
@@ -465,6 +691,109 @@ export function SupplierManagement() {
           </div>
         </div>
       )}
+      {showReceipt && currentPO && currentPayment && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[200] p-6 animate-in fade-in duration-200">
+          <div id="printable-receipt" className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="p-8 border-b border-slate-50 bg-slate-50/50">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center">
+                    <Printer size={24} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900 tracking-tight">Procurement Receipt</h2>
+                    <p className="text-[0.65rem] font-bold text-emerald-500 tracking-widest uppercase mt-0.5">PharmaCare Inventory</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">PO ID</span>
+                  <div className="text-sm font-bold text-slate-900">#{currentPO.poNumber || currentPO.id}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-8 space-y-8 max-h-[60vh] overflow-y-auto print:max-h-none print:overflow-visible">
+              <div className="grid grid-cols-2 gap-8">
+                <div className="space-y-1">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Inventory Manager</span>
+                  <div className="text-base font-bold text-slate-900">{currentPayment.payee}</div>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Paid To Company</span>
+                  <div className="text-base font-bold text-slate-900">{currentPayment.company}</div>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Payment Mode</span>
+                  <div className="text-base font-bold text-emerald-600">Razorpay (Supplier Pay)</div>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Transaction ID</span>
+                  <div className="text-sm font-bold text-slate-900 truncate">{currentPayment.transactionId}</div>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Paid Date & Time</span>
+                  <div className="text-base font-bold text-slate-900">{currentPayment.date}</div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Medicines Received</span>
+                <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100">
+                  <pre className="text-sm font-bold text-slate-900 font-sans whitespace-pre-wrap">
+                    {currentPO.items || "Bulk Procurement Items"}
+                  </pre>
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center bg-emerald-50 p-6 rounded-2xl border border-emerald-100">
+                <span className="text-sm font-bold text-emerald-600 uppercase tracking-wide">Total Settlement Amount</span>
+                <span className="text-2xl font-bold text-emerald-700">₹{currentPayment.amount.toLocaleString()}</span>
+              </div>
+            </div>
+
+            <div className="p-8 bg-slate-50/50 border-t border-slate-50 flex gap-4 print:hidden">
+              <button
+                className="flex-1 flex items-center justify-center gap-2 px-8 py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-200"
+                onClick={() => window.print()}
+              >
+                <Printer size={20} />
+                Print Receipt
+              </button>
+              <button
+                className="flex-1 flex items-center justify-center gap-2 px-8 py-4 bg-red-500 text-white rounded-2xl font-bold hover:bg-red-600 transition-all duration-200 hover:scale-105 active:scale-95 shadow-xl"
+                onClick={() => setShowReceipt(false)}
+              >
+                <X size={20} />
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #printable-receipt, #printable-receipt * {
+            visibility: visible;
+          }
+          #printable-receipt {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          .print\\:hidden {
+            display: none !important;
+          }
+        }
+      `}} />
     </div>
   );
 }

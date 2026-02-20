@@ -1,70 +1,61 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { api } from '../services/api';
+import { toast } from 'sonner';
 
 const SalesContext = createContext(undefined);
 
-const initialSalesData = [
-    { month: "Jan", sales: 45000, profit: 12000 },
-    { month: "Feb", sales: 52000, profit: 14500 },
-    { month: "Mar", sales: 48000, profit: 13200 },
-    { month: "Apr", sales: 61000, profit: 16800 },
-    { month: "May", sales: 55000, profit: 15100 },
-    { month: "Jun", sales: 67000, profit: 18500 },
-];
-
 export function SalesProvider({ children }) {
-    const [salesData, setSalesData] = useState(() => {
-        const stored = localStorage.getItem('pharmacare_sales_chart');
-        return stored ? JSON.parse(stored) : initialSalesData;
-    });
-    const [totalSales, setTotalSales] = useState(() => {
-        const stored = localStorage.getItem('pharmacare_total_sales');
-        return stored ? Number(stored) : 328000;
-    });
-    const [totalTransactions, setTotalTransactions] = useState(() => {
-        const stored = localStorage.getItem('pharmacare_total_transactions');
-        return stored ? Number(stored) : 2487;
-    });
-    const [staffSales, setStaffSales] = useState(() => {
-        const stored = localStorage.getItem('pharmacare_staff_sales');
-        return stored ? JSON.parse(stored) : { "1": 45200, "2": 38900, "3": 52100 };
-    });
+    const [salesData, setSalesData] = useState([]);
+    const [totalSales, setTotalSales] = useState(0);
+    const [totalTransactions, setTotalTransactions] = useState(0);
+    const [staffSales, setStaffSales] = useState({});
+    const [loading, setLoading] = useState(true);
 
-    const addSale = (amount, userId) => {
-        const currentMonth = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date());
+    useEffect(() => {
+        fetchSalesStats();
+    }, []);
 
-        const newTotalSales = totalSales + amount;
-        const newTotalTransactions = totalTransactions + 1;
-
-        setTotalSales(newTotalSales);
-        setTotalTransactions(newTotalTransactions);
-
-        const currentMonthIndex = salesData.findIndex(item => item.month === currentMonth);
-        let newSalesData;
-
-        if (currentMonthIndex !== -1) {
-            newSalesData = salesData.map((item, index) =>
-                index === currentMonthIndex
-                    ? { ...item, sales: item.sales + amount, profit: item.profit + (amount * 0.25) }
-                    : item
-            );
-        } else {
-            newSalesData = [...salesData, { month: currentMonth, sales: amount, profit: amount * 0.25 }];
+    const fetchSalesStats = async () => {
+        setLoading(true);
+        try {
+            // Mapping to your Dashboard and Reports controllers
+            const summary = await api.get('/api/dashboard/summary');
+            // Mocking the chart data if not available in summary, or you can fetch specifically
+            setSalesData(summary.monthlySales || []);
+            setTotalSales(summary.totalSales || 0);
+            setTotalTransactions(summary.totalTransactions || 0);
+            setStaffSales(summary.staffSales || {});
+        } catch (error) {
+            console.error('Failed to fetch sales stats:', error);
+        } finally {
+            setLoading(false);
         }
+    };
 
-        setSalesData(newSalesData);
+    const addSale = async (amount, userId, items, customerInfo) => {
+        try {
+            // Matching your BillingController.checkout(CheckoutRequest)
+            const checkoutData = {
+                customerName: customerInfo.name,
+                customerPhone: customerInfo.phone,
+                items: items.map(item => ({
+                    medicineId: String(item.id),
+                    medicineName: item.name,
+                    price: Number(item.unitPrice || item.price || 0),
+                    quantity: Number(item.quantity)
+                }))
+            };
 
-        
-        const newStaffSales = { ...staffSales };
-        if (userId) {
-            newStaffSales[userId] = (newStaffSales[userId] || 0) + amount;
-            setStaffSales(newStaffSales);
-            localStorage.setItem('pharmacare_staff_sales', JSON.stringify(newStaffSales));
+            console.log("Sending checkoutData:", JSON.stringify(checkoutData, null, 2));
+            const bill = await api.post('/api/billing/checkout', checkoutData);
+            
+            await fetchSalesStats();
+            toast.success(`Bill generated: #${bill.id}`);
+            return bill;
+        } catch (error) {
+            toast.error(error.message || 'Failed to process checkout');
+            throw error;
         }
-
-        
-        localStorage.setItem('pharmacare_total_sales', String(newTotalSales));
-        localStorage.setItem('pharmacare_total_transactions', String(newTotalTransactions));
-        localStorage.setItem('pharmacare_sales_chart', JSON.stringify(newSalesData));
     };
 
     const avgTicket = totalTransactions > 0 ? totalSales / totalTransactions : 0;
@@ -76,7 +67,9 @@ export function SalesProvider({ children }) {
             totalTransactions,
             staffSales,
             avgTicket,
-            addSale
+            loading,
+            addSale,
+            refreshSales: fetchSalesStats
         }}>
             {children}
         </SalesContext.Provider>

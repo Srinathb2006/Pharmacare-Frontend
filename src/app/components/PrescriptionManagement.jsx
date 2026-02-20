@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePrescriptions } from "../contexts/PrescriptionContext.jsx";
+import { api } from "../services/api";
 import {
   FileText,
   Upload,
@@ -36,6 +37,31 @@ export function PrescriptionManagement() {
   const [rowsAll, setRowsAll] = useState(10);
   const [pageHistory, setPageHistory] = useState(1);
   const [rowsHistory, setRowsHistory] = useState(10);
+  const [imageUrl, setImageUrl] = useState(null);
+
+  useEffect(() => {
+    let objectUrl = null;
+    if (showViewModal && selectedPrescription?.id) {
+      const fetchImage = async () => {
+        try {
+          const blob = await api.getBlob(`/api/prescriptions/view/${selectedPrescription.id}`);
+          objectUrl = URL.createObjectURL(blob);
+          setImageUrl(objectUrl);
+        } catch (error) {
+          console.error("Failed to fetch prescription image:", error);
+          // Fallback to direct URL if blob fetch fails
+          setImageUrl(`/api/prescriptions/view/${selectedPrescription.id}`);
+        }
+      };
+      fetchImage();
+    } else {
+      setImageUrl(null);
+    }
+
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [showViewModal, selectedPrescription]);
 
   const handleViewPrescription = (rx) => {
     setSelectedPrescription(rx);
@@ -51,9 +77,10 @@ export function PrescriptionManagement() {
   };
 
   const filteredPrescriptions = prescriptions.filter(rx => {
-    if (activeTab === "pending") return rx.status === "Pending";
-    if (activeTab === "verified") return rx.status === "Verified";
-    if (activeTab === "rejected") return rx.status === "Rejected";
+    const status = String(rx.status || 'Pending').toLowerCase();
+    if (activeTab === "pending") return status === "pending";
+    if (activeTab === "verified") return status === "verified";
+    if (activeTab === "rejected") return status === "rejected";
     return true;
   });
 
@@ -81,9 +108,9 @@ export function PrescriptionManagement() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
         {[
           { label: "Total Recieved", val: prescriptions.length, icon: FileText, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Pending Review", val: prescriptions.filter(p => p.status === "Pending").length, icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
-          { label: "Verified Today", val: prescriptions.filter(p => p.status === "Verified").length, icon: CheckCircle, color: "text-emerald-600", bg: "bg-emerald-50" },
-          { label: "Rejected", val: prescriptions.filter(p => p.status === "Rejected").length, icon: XCircle, color: "text-rose-600", bg: "bg-rose-50" }
+          { label: "Pending Review", val: prescriptions.filter(p => String(p.status || 'Pending').toLowerCase() === "pending").length, icon: Clock, color: "text-amber-600", bg: "bg-amber-50" },
+          { label: "Verified Today", val: prescriptions.filter(p => String(p.status).toLowerCase() === "verified").length, icon: CheckCircle, color: "text-emerald-600", bg: "bg-emerald-50" },
+          { label: "Rejected", val: prescriptions.filter(p => String(p.status).toLowerCase() === "rejected").length, icon: XCircle, color: "text-rose-600", bg: "bg-rose-50" }
         ].map((stat, i) => (
           <div key={i} className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center gap-5 transition-all hover:shadow-md hover:-translate-y-1">
             <div className={`p-4 ${stat.bg} ${stat.color} rounded-2xl`}>
@@ -130,28 +157,27 @@ export function PrescriptionManagement() {
               <tbody className="divide-y divide-slate-50">
                 {pagedPrescriptions.map(rx => (
                   <tr key={rx.id} className="group hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-5 font-bold text-slate-400 text-xs">{rx.id}</td>
+                    <td className="px-6 py-5 font-bold text-slate-400 text-xs">{String(rx.id).substring(0, 8)}...</td>
                     <td className="px-6 py-5">
                       <div className="flex flex-col">
-                        <span className="font-bold text-slate-900 leading-tight">{rx.patientName}</span>
-                        <span className="text-[0.65rem] font-bold text-blue-500 uppercase tracking-wider mt-1">{rx.patientId}</span>
+                        <span className="font-bold text-slate-900 leading-tight">{rx.patientName || "Unknown Patient"}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-5 text-sm font-bold text-slate-600">{rx.doctorName}</td>
-                    <td className="px-6 py-5 text-sm font-bold text-slate-500">{rx.uploadDate}</td>
+                    <td className="px-6 py-5 text-sm font-bold text-slate-600">{rx.doctorName || "Self Uploaded"}</td>
+                    <td className="px-6 py-5 text-sm font-bold text-slate-500">{rx.uploadDate ? rx.uploadDate.split('T')[0] : "Recent"}</td>
                     <td className="px-6 py-5">
                       <div className="flex flex-wrap gap-1.5 max-w-[200px]">
-                        {rx.medicines.map((m, idx) => (
+                        {(rx.medicines || ["Check Scan"]).map((m, idx) => (
                           <span key={idx} className="px-2 py-0.5 bg-slate-100 text-[0.65rem] font-bold text-slate-500 rounded-md truncate max-w-full">{m}</span>
                         ))}
                       </div>
                     </td>
                     <td className="px-6 py-5">
-                      <span className={`px-3 py-1 rounded-full text-[0.65rem] font-bold uppercase tracking-widest ${rx.status === "Pending" ? "bg-amber-100 text-amber-700" :
-                        rx.status === "Verified" ? "bg-emerald-100 text-emerald-700" :
+                      <span className={`px-3 py-1 rounded-full text-[0.65rem] font-bold uppercase tracking-widest ${String(rx.status || 'Pending').toLowerCase() === "pending" ? "bg-amber-100 text-amber-700" :
+                        String(rx.status).toLowerCase() === "verified" ? "bg-emerald-100 text-emerald-700" :
                           "bg-rose-100 text-rose-700"
                         }`}>
-                        {rx.status}
+                        {rx.status || 'Pending'}
                       </span>
                     </td>
                     <td className="px-6 py-5">
@@ -163,7 +189,7 @@ export function PrescriptionManagement() {
                         >
                           <Eye size={18} />
                         </button>
-                        {rx.status === "Pending" && (
+                        {String(rx.status || 'Pending').toLowerCase() === "pending" && (
                           <>
                             <button
                               className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-all rounded-xl"
@@ -214,33 +240,42 @@ export function PrescriptionManagement() {
               <UserCheck size={32} />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-slate-900">John Smith</h3>
-              <p className="text-xs font-bold text-blue-500 tracking-widest uppercase mt-1 leading-none">PT001 • Patient Analytics</p>
+              <h3 className="text-xl font-bold text-slate-900">Full Prescription History</h3>
+              
             </div>
           </div>
 
-          <div className="p-2 px-6">
+          <div className="p-2 px-6 overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr>
                   <th className="px-4 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-50">History ID</th>
-                  <th className="px-4 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-50">Dispensed On</th>
+                  <th className="px-4 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-50">Patient Details</th>
                   <th className="px-4 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-50">Physician</th>
+                  <th className="px-4 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-50">Dispensed On</th>
                   <th className="px-4 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-50">Medication Regimen</th>
                   <th className="px-4 py-5 text-[0.7rem] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-50 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {patientHistory
+                {prescriptions
                   .slice((pageHistory - 1) * rowsHistory, pageHistory * rowsHistory)
                   .map(h => (
                     <tr key={h.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-4 py-5 text-sm font-bold text-slate-400">{h.id}</td>
-                      <td className="px-4 py-5 text-sm font-bold text-slate-600">{h.date}</td>
-                      <td className="px-4 py-5 text-sm font-bold text-slate-600">{h.doctor}</td>
-                      <td className="px-4 py-5 text-sm font-medium text-slate-500">{h.medicines.join(", ")}</td>
+                      <td className="px-4 py-5 text-[0.65rem] font-bold text-slate-400 tracking-tighter">{String(h.id).substring(0, 8)}...</td>
+                      <td className="px-4 py-5">
+                        <span className="text-sm font-bold text-slate-900">{h.patientName || "Unknown"}</span>
+                      </td>
+                      <td className="px-4 py-5 text-sm font-bold text-slate-600">{h.doctorName || "Self Uploaded"}</td>
+                      <td className="px-4 py-5 text-sm font-bold text-slate-600">{h.uploadDate ? h.uploadDate.split('T')[0] : "Recent"}</td>
+                      <td className="px-4 py-5 text-sm font-medium text-slate-500">{(h.medicines || []).join(", ")}</td>
                       <td className="px-4 py-5 text-right">
-                        <span className="px-3 py-1 bg-slate-100 text-[0.65rem] font-bold text-slate-500 rounded-full uppercase tracking-widest">{h.status}</span>
+                        <span className={`px-3 py-1 rounded-full text-[0.65rem] font-bold uppercase tracking-widest ${String(h.status || 'PENDING').toLowerCase() === "pending" ? "bg-amber-100 text-amber-700" :
+                          String(h.status).toLowerCase() === "verified" ? "bg-emerald-100 text-emerald-700" :
+                            "bg-rose-100 text-rose-700"
+                          }`}>
+                          {h.status || 'PENDING'}
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -251,7 +286,7 @@ export function PrescriptionManagement() {
           <div className="p-6">
             <Pagination
               currentPage={pageHistory}
-              totalItems={patientHistory.length}
+              totalItems={prescriptions.length}
               rowsPerPage={rowsHistory}
               onPageChange={setPageHistory}
               onRowsPerPageChange={(rows) => {
@@ -282,25 +317,24 @@ export function PrescriptionManagement() {
               <div className="grid grid-cols-2 gap-8">
                 <div className="space-y-1">
                   <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Patient Name</span>
-                  <div className="text-base font-bold text-slate-900">{selectedPrescription.patientName}</div>
-                  <div className="text-xs font-bold text-blue-500 uppercase tracking-wider">{selectedPrescription.patientId}</div>
+                  <div className="text-base font-bold text-slate-900">{selectedPrescription.patientName || "Unknown Patient"}</div>
                 </div>
                 <div className="space-y-1">
                   <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Prescribing Physician</span>
-                  <div className="text-base font-bold text-slate-900">{selectedPrescription.doctorName}</div>
+                  <div className="text-base font-bold text-slate-900">{selectedPrescription.doctorName || "Self Uploaded"}</div>
                 </div>
                 <div className="space-y-1">
                   <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Filing Date</span>
-                  <div className="text-base font-bold text-slate-900">{selectedPrescription.uploadDate}</div>
+                  <div className="text-base font-bold text-slate-900">{selectedPrescription.uploadDate ? selectedPrescription.uploadDate.split('T')[0] : "Recent"}</div>
                 </div>
                 <div className="space-y-1">
                   <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Verification Status</span>
                   <div>
-                    <span className={`px-3 py-1 rounded-full text-[0.65rem] font-bold uppercase tracking-widest ${selectedPrescription.status === "Pending" ? "bg-amber-100 text-amber-700" :
-                      selectedPrescription.status === "Verified" ? "bg-emerald-100 text-emerald-700" :
+                    <span className={`px-3 py-1 rounded-full text-[0.65rem] font-bold uppercase tracking-widest ${String(selectedPrescription.status || 'Pending').toLowerCase() === "pending" ? "bg-amber-100 text-amber-700" :
+                      String(selectedPrescription.status).toLowerCase() === "verified" ? "bg-emerald-100 text-emerald-700" :
                         "bg-rose-100 text-rose-700"
                       }`}>
-                      {selectedPrescription.status}
+                      {selectedPrescription.status || 'Pending'}
                     </span>
                   </div>
                 </div>
@@ -309,7 +343,7 @@ export function PrescriptionManagement() {
               <div className="space-y-3">
                 <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Medication Details</span>
                 <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 space-y-2">
-                  {selectedPrescription.medicines.map((m, idx) => (
+                  {(selectedPrescription.medicines || []).map((m, idx) => (
                     <div key={idx} className="flex items-center gap-3 text-sm font-bold text-slate-700">
                       <div className="w-1.5 h-1.5 bg-blue-500 rounded-full" />
                       {m}
@@ -320,14 +354,25 @@ export function PrescriptionManagement() {
 
               <div className="space-y-3">
                 <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Digital Prescription Attachment</span>
-                <div className="bg-slate-900 rounded-3xl p-10 flex flex-col items-center justify-center gap-4 text-white text-center shadow-xl shadow-slate-200">
-                  <div className="p-6 bg-white/10 rounded-full text-white backdrop-blur-md">
-                    <FileText size={48} className="opacity-80" />
-                  </div>
-                  <div>
-                    <div className="text-base font-bold tracking-tight">{selectedPrescription.prescriptionImage}</div>
-                    
-                  </div>
+                <div className="bg-slate-50 rounded-3xl p-4 flex flex-col items-center justify-center border-2 border-dashed border-slate-200 shadow-inner overflow-hidden min-h-[300px]">
+                  {imageUrl ? (
+                    <img
+                      src={imageUrl}
+                      alt="Prescription Scan"
+                      className="max-w-full h-auto rounded-2xl shadow-lg"
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = 'https://placehold.co/600x400?text=Prescription+Scan+Unavailable';
+                      }}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center gap-4 text-slate-300">
+                      <FileText size={64} />
+                      <div className="text-sm font-bold uppercase tracking-widest">
+                        {selectedPrescription.id ? 'Loading Scan...' : 'No Image Attached'}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -335,7 +380,8 @@ export function PrescriptionManagement() {
             <div className="p-8 bg-slate-50/50 border-t border-slate-50 flex gap-4">
               <button
                 className="flex-1 flex items-center justify-center gap-2 px-8 py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-200"
-                onClick={() => window.open(`#${selectedPrescription.prescriptionImage}`, '_blank')}
+                onClick={() => imageUrl && window.open(imageUrl, '_blank')}
+                disabled={!imageUrl}
               >
                 <Eye size={20} /> Preview Scan
               </button>

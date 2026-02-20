@@ -1,59 +1,77 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { api } from '../services/api';
+import { toast } from 'sonner';
 
 const PrescriptionContext = createContext(undefined);
 
-const initialPrescriptions = [
-    {
-        id: "RX001",
-        patientName: "John Smith",
-        patientId: "PT001",
-        doctorName: "Dr. Sarah Johnson",
-        uploadDate: "2024-12-16 10:30 AM",
-        status: "Verified",
-        medicines: ["Amoxicillin 500mg", "Paracetamol 650mg"],
-        linkedBill: "BILL-2024-001",
-        prescriptionImage: "prescription1.jpg",
-    },
-    {
-        id: "RX002",
-        patientName: "Emma Davis",
-        patientId: "PT002",
-        doctorName: "Dr. Michael Brown",
-        uploadDate: "2024-12-16 11:15 AM",
-        status: "Pending",
-        medicines: ["Metformin 500mg", "Atorvastatin 20mg"],
-        prescriptionImage: "prescription2.jpg",
-    },
-    {
-        id: "RX003",
-        patientName: "Robert Wilson",
-        patientId: "PT003",
-        doctorName: "Dr. Emily White",
-        uploadDate: "2024-12-16 09:45 AM",
-        status: "Rejected",
-        medicines: ["Controlled substance"],
-        prescriptionImage: "prescription3.jpg",
-    },
-];
-
 export function PrescriptionProvider({ children }) {
-    const [prescriptions, setPrescriptions] = useState(initialPrescriptions);
+    const [prescriptions, setPrescriptions] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    const addPrescription = (newRx) => {
-        setPrescriptions((prev) => [...prev, newRx]);
+    useEffect(() => {
+        fetchPrescriptions();
+    }, []);
+
+    const fetchPrescriptions = async () => {
+        setLoading(true);
+        try {
+            const data = await api.get('/api/prescriptions');
+            setPrescriptions(data || []);
+        } catch (error) {
+            console.error('Failed to fetch prescriptions:', error);
+            setPrescriptions([]);
+        } finally {
+            setLoading(false);
+        }
     };
 
-    const updatePrescriptionStatus = (id, status) => {
+    const uploadPrescription = async (file, userId, patientInfo) => {
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('userId', userId);
+            formData.append('patientName', patientInfo.patientName);
+            formData.append('patientId', patientInfo.patientId);
+            formData.append('doctorName', patientInfo.doctorName);
+            
+            // Send medicines as individual entries for Spring List<String> binding
+            patientInfo.medicines.forEach(m => formData.append('medicines', m));
+
+            const savedPrescription = await api.postMultipart('/api/prescriptions/upload', formData);
+            setPrescriptions((prev) => [...prev, savedPrescription]);
+            toast.success('Prescription uploaded successfully');
+            return savedPrescription;
+        } catch (error) {
+            toast.error(error.message || 'Failed to upload prescription');
+            throw error;
+        }
+    };
+
+    const updatePrescriptionStatus = async (id, status) => {
+        // Update locally first for better UX
+        const normalizedStatus = status.toUpperCase();
         setPrescriptions((prev) =>
-            prev.map((rx) => (rx.id === id ? { ...rx, status } : rx))
+            prev.map((rx) => (rx.id === id ? { ...rx, status: normalizedStatus } : rx))
         );
+
+        try {
+            // Using @RequestParam: @PutMapping("/{id}/status")
+            // This sends status as a query parameter: /api/prescriptions/{id}/status?status=VERIFIED
+            await api.put(`/api/prescriptions/${id}/status?status=${normalizedStatus}`, {});
+            toast.success(`Prescription ${status.toLowerCase()} successfully`);
+        } catch (error) {
+            console.error('Backend status update failed:', error);
+            toast.error(error.message || 'Failed to sync status with server');
+        }
     };
 
     return (
         <PrescriptionContext.Provider value={{
             prescriptions,
-            addPrescription,
-            updatePrescriptionStatus
+            loading,
+            uploadPrescription,
+            updatePrescriptionStatus,
+            refreshPrescriptions: fetchPrescriptions
         }}>
             {children}
         </PrescriptionContext.Provider>

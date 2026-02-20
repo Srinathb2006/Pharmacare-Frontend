@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Upload, Barcode, Calendar, Check, X } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Barcode, Calendar, Check, X, Tag } from 'lucide-react';
 import { useInventory } from '../contexts/InventoryContext.jsx';
+import { api } from '../services/api.js';
 import { toast } from 'sonner';
 
 const knownMedicines = [
@@ -21,12 +22,27 @@ export function AddBatch() {
     const [formData, setFormData] = useState({
         name: "",
         batchNo: "",
-        manufactureDate: "",
-        expiry: "",
+        mfgDate: "",
+        expiryDate: "",
         quantity: "",
-        supplier: "",
-        category: ""
+        price: "",
+        supplierId: "",
+        category: "General"
     });
+
+    const [suppliers, setSuppliers] = useState([]);
+    useEffect(() => {
+        const fetchSuppliers = async () => {
+            try {
+                const data = await api.get('/api/suppliers');
+                setSuppliers(data || []);
+            } catch (error) {
+                console.error("Failed to fetch suppliers:", error);
+            }
+        };
+        fetchSuppliers();
+    }, []);
+
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [useBarcode, setUseBarcode] = useState(false);
     const [barcodeValue, setBarcodeValue] = useState("");
@@ -57,16 +73,25 @@ export function AddBatch() {
         m.toLowerCase().includes(formData.name.toLowerCase())
     );
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.name || !formData.batchNo || !formData.manufactureDate || !formData.expiry || !formData.quantity || !formData.supplier) {
+        if (!formData.name || !formData.batchNo || !formData.mfgDate || !formData.expiryDate || !formData.quantity || !formData.price || !formData.supplierId) {
             toast.error("Please fill all required fields");
             return;
         }
 
-        addBatch(formData);
-        toast.success("Medicine batch added successfully!");
-        navigate('/inventory');
+        try {
+            const payload = {
+                ...formData,
+                quantity: parseInt(formData.quantity, 10),
+                price: parseFloat(formData.price),
+                unitPrice: parseFloat(formData.price)
+            };
+            await addBatch(payload);
+            navigate('/inventory');
+        } catch (error) {
+            // Error is handled in context toast
+        }
     };
 
     return (
@@ -156,7 +181,6 @@ export function AddBatch() {
                                                     <Check size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                                                 </div>
                                             ))}
-                                            
                                         </div>
                                     )}
                                 </div>
@@ -189,6 +213,21 @@ export function AddBatch() {
                                     <span className="absolute right-5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 uppercase tracking-widest">Units</span>
                                 </div>
                             </div>
+                            <div className="space-y-4">
+                                <label className="block text-sm font-bold text-slate-700 ml-1">Price per Unit *</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="0.00"
+                                        className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-bold transition-all focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white tabular-nums"
+                                        value={formData.price}
+                                        onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                                        required
+                                    />
+                                    <span className="absolute right-5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 uppercase tracking-widest">INR</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -206,8 +245,8 @@ export function AddBatch() {
                                     <input
                                         type="date"
                                         className="w-full pl-14 pr-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium transition-all focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white"
-                                        value={formData.manufactureDate}
-                                        onChange={(e) => setFormData({ ...formData, manufactureDate: e.target.value })}
+                                        value={formData.mfgDate}
+                                        onChange={(e) => setFormData({ ...formData, mfgDate: e.target.value })}
                                         required
                                     />
                                 </div>
@@ -219,8 +258,8 @@ export function AddBatch() {
                                     <input
                                         type="date"
                                         className="w-full pl-14 pr-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium transition-all focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white"
-                                        value={formData.expiry}
-                                        onChange={(e) => setFormData({ ...formData, expiry: e.target.value })}
+                                        value={formData.expiryDate}
+                                        onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                                         required
                                     />
                                 </div>
@@ -229,14 +268,17 @@ export function AddBatch() {
 
                         <div className="space-y-4">
                             <label className="block text-sm font-bold text-slate-700 ml-1">Supplier *</label>
-                            <input
-                                type="text"
-                                placeholder="e.g. PharmaCorp Distributing Ltd."
+                            <select
                                 className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium transition-all focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white"
-                                value={formData.supplier}
-                                onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
+                                value={formData.supplierId}
+                                onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
                                 required
-                            />
+                            >
+                                <option value="">Select Supplier</option>
+                                {suppliers.map(s => (
+                                    <option key={s.id} value={s.id}>{s.name}</option>
+                                ))}
+                            </select>
                         </div>
                     </div>
 
@@ -261,4 +303,3 @@ export function AddBatch() {
         </div>
     );
 }
-

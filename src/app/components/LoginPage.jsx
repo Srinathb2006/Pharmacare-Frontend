@@ -35,7 +35,7 @@ export function LoginPage({ onNavigateBack }) {
     try {
       await login(data.email, data.password);
     } catch (error) {
-      toast.error("Invalid email or password. Please check your credentials.");
+      toast.error(error.message || "Invalid email or password. Please check your credentials.");
     } finally {
       setLoading(false);
     }

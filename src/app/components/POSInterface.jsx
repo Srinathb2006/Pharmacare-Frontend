@@ -15,6 +15,8 @@ import { useSales } from "../contexts/SalesContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useInventory } from "../contexts/InventoryContext.jsx";
 import { toast } from "sonner";
+import { paymentService } from "../services/api.js";
+import { loadRazorpay } from "../utils/razorpay.js";
 
 export function POSInterface() {
   const { user } = useAuth();
@@ -25,6 +27,8 @@ export function POSInterface() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [currentBill, setCurrentBill] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
@@ -73,11 +77,11 @@ export function POSInterface() {
     setCart(cart.filter((i) => i.id !== id));
   };
 
-  const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+  const subtotal = cart.reduce((s, i) => s + Number(i.unitPrice || i.price || 0) * i.quantity, 0);
   const tax = subtotal * 0.05;
   const total = subtotal + tax;
 
-  const generateBill = () => {
+  const generateBill = async () => {
     if (!cart.length) {
       toast.error("Empty transaction details");
       return;
@@ -86,13 +90,82 @@ export function POSInterface() {
       toast.error("Customer info required");
       return;
     }
-    setShowReceipt(true);
+
+    setIsProcessing(true);
+    try {
+      const res = await loadRazorpay();
+      if (!res) {
+        toast.error("Razorpay SDK failed to load. Are you online?");
+        setIsProcessing(false);
+        return;
+      }
+
+      // 1. Create bill first to get reference ID
+      const bill = await addSale(total, user?.id, cart, { name: customerName, phone: customerPhone });
+
+      // 2. Create Razorpay Order on backend
+      const order = await paymentService.createOrder({
+        amount: total,
+        currency: "INR",
+        referenceId: bill.id.toString(),
+        type: "CUSTOMER"
+      });
+
+      const options = {
+        key: "rzp_test_SHGySvKW6ccU4C",
+        amount: order.amount * 100, // Amount in paise
+        currency: order.currency || "INR",
+        name: "PharmaCare",
+        description: `Bill Payment - #${bill.id}`,
+        order_id: order.razorpayOrderId,
+        handler: async (response) => {
+          try {
+            // 3. Verify payment on backend
+            await paymentService.verifyPayment({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature
+            });
+
+            toast.success("Payment Successful!");
+            await deductStock(cart);
+            setCurrentBill(bill);
+            setShowReceipt(true);
+          } catch (err) {
+            toast.error("Payment verification failed: " + err.message);
+          } finally {
+            setIsProcessing(false);
+          }
+        },
+        prefill: {
+          name: customerName,
+          contact: customerPhone
+        },
+        theme: {
+          color: "#10b981"
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessing(false);
+            toast.info("Payment cancelled");
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+
+    } catch (error) {
+      toast.error(error.message || "Failed to process payment");
+      setIsProcessing(false);
+    }
   };
 
   const printReceipt = () => {
-    addSale(total, user?.id);
-    deductStock(cart);
-    toast.success("Transaction Completed");
+    window.print();
+  };
+
+  const resetCart = () => {
     setCart([]);
     setCustomerName("");
     setCustomerPhone("");
@@ -149,14 +222,14 @@ export function POSInterface() {
                         <div className="font-bold text-slate-900">{m.name}</div>
                         <div className="text-[0.6rem] font-bold text-blue-500 uppercase tracking-widest mt-1">Batch: {m.batchNo}</div>
                       </td>
-                      <td className="px-8 py-6 text-center text-sm font-bold text-slate-900 uppercase">₹{m.price.toFixed(2)}</td>
+                      <td className="px-8 py-6 text-center text-sm font-bold text-slate-900 uppercase">₹{Number(m.unitPrice || m.price || 0).toFixed(2)}</td>
                       <td className="px-8 py-6 text-center">
                         <span className={`px-3 py-1 rounded-xl text-[0.65rem] font-bold uppercase tracking-widest border whitespace-nowrap ${m.quantity < 50 ? "bg-rose-50 text-rose-500 border-rose-100" : "bg-blue-50 text-blue-500 border-blue-100"
                           }`}>
                           {m.quantity} Unit
                         </span>
                       </td>
-                      <td className="px-8 py-6 text-center text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">{m.expiry}</td>
+                      <td className="px-8 py-6 text-center text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">{m.expiryDate || m.expiry}</td>
                       <td className="px-8 py-6 text-right">
                         <button
                           className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all active:scale-90 shadow-sm shadow-emerald-50 ml-auto"
@@ -230,7 +303,7 @@ export function POSInterface() {
                     <div className="flex justify-between items-start gap-4">
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-bold text-slate-900 truncate uppercase tracking-tight">{item.name}</div>
-                        <div className="text-[0.6rem] font-bold text-slate-400 uppercase tracking-widest mt-1">₹{item.price.toFixed(2)} / Unit</div>
+                        <div className="text-[0.6rem] font-bold text-slate-400 uppercase tracking-widest mt-1">₹{Number(item.unitPrice || item.price || 0).toFixed(2)} / Unit</div>
                       </div>
                       <button
                         className="text-slate-300 hover:text-rose-500 transition-colors p-1"
@@ -256,7 +329,7 @@ export function POSInterface() {
                         </button>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-slate-700">₹{(item.price * item.quantity).toFixed(2)}</div>
+                        <div className="text-sm font-bold text-slate-700">₹{(Number(item.unitPrice || item.price || 0) * item.quantity).toFixed(2)}</div>
                       </div>
                     </div>
                   </div>
@@ -282,14 +355,14 @@ export function POSInterface() {
             )}
 
             <button
-              className={`mt-10 w-full h-16 flex items-center justify-center rounded-2xl font-bold text-[0.7rem] uppercase tracking-[0.3em] transition-all active:scale-[0.98] ${!cart.length || !customerName || !customerPhone
+              className={`mt-10 w-full h-16 flex items-center justify-center rounded-2xl font-bold text-[0.7rem] uppercase tracking-[0.3em] transition-all active:scale-[0.98] ${!cart.length || !customerName || !customerPhone || isProcessing
                 ? 'bg-slate-100 text-slate-300 cursor-not-allowed'
                 : 'bg-slate-900 text-white hover:bg-slate-800 shadow-2xl shadow-slate-200'
                 }`}
               onClick={generateBill}
-              disabled={!cart.length || !customerName || !customerPhone}
+              disabled={!cart.length || !customerName || !customerPhone || isProcessing}
             >
-              Generate Bill
+              {isProcessing ? "Processing..." : "Generate Bill"}
             </button>
           </div>
         </div>
@@ -297,20 +370,26 @@ export function POSInterface() {
 
       {showReceipt && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-6 animate-in fade-in duration-200">
-          <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+          <div id="printable-receipt" className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-8 border-b border-slate-50 bg-slate-50/50">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center">
-                  <Printer size={24} />
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center">
+                    <Printer size={24} />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900 tracking-tight">Bill Receipt</h2>
+                    <p className="text-[0.65rem] font-bold text-emerald-500 tracking-widest uppercase mt-0.5">PharmaCare</p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight">Bill Receipt</h2>
-                  <p className="text-[0.65rem] font-bold text-emerald-500 tracking-widest uppercase mt-0.5">PharmaCare</p>
+                <div className="text-right">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Bill ID</span>
+                  <div className="text-sm font-bold text-slate-900">#{currentBill?.id || "N/A"}</div>
                 </div>
               </div>
             </div>
 
-            <div className="p-8 space-y-8 max-h-[60vh] overflow-y-auto">
+            <div className="p-8 space-y-8 max-h-[60vh] overflow-y-auto print:max-h-none print:overflow-visible">
               <div className="grid grid-cols-2 gap-8">
                 <div className="space-y-1">
                   <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Customer Name</span>
@@ -321,8 +400,20 @@ export function POSInterface() {
                   <div className="text-base font-bold text-slate-900">{customerPhone}</div>
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Date</span>
-                  <div className="text-base font-bold text-slate-900">{new Date().toLocaleDateString()}</div>
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Handling Staff</span>
+                  <div className="text-base font-bold text-slate-900">{user?.name || "Pharmacist"}</div>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Payment Mode</span>
+                  <div className="text-base font-bold text-emerald-600">Razorpay (Online)</div>
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Date & Time</span>
+                  <div className="text-base font-bold text-slate-900">
+                    {currentBill?.paymentDate 
+                      ? new Date(currentBill.paymentDate).toLocaleString() 
+                      : new Date().toLocaleString()}
+                  </div>
                 </div>
               </div>
 
@@ -333,9 +424,9 @@ export function POSInterface() {
                     <div key={item.id} className="flex justify-between items-start">
                       <div>
                         <div className="text-sm font-bold text-slate-900">{item.name}</div>
-                        <div className="text-xs text-slate-400 font-bold mt-1">₹{item.price.toFixed(2)} × {item.quantity}</div>
+                        <div className="text-xs text-slate-400 font-bold mt-1">₹{Number(item.unitPrice || item.price || 0).toFixed(2)} × {item.quantity}</div>
                       </div>
-                      <span className="text-sm font-bold text-slate-900">₹{(item.price * item.quantity).toFixed(2)}</span>
+                      <span className="text-sm font-bold text-slate-900">₹{(Number(item.unitPrice || item.price || 0) * item.quantity).toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
@@ -357,7 +448,7 @@ export function POSInterface() {
               </div>
             </div>
 
-            <div className="p-8 bg-slate-50/50 border-t border-slate-50 flex gap-4">
+            <div className="p-8 bg-slate-50/50 border-t border-slate-50 flex gap-4 print:hidden">
               <button
                 className="flex-1 flex items-center justify-center gap-2 px-8 py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-200"
                 onClick={printReceipt}
@@ -367,7 +458,7 @@ export function POSInterface() {
               </button>
               <button
                 className="flex-1 flex items-center justify-center gap-2 px-8 py-4 bg-red-500 text-white rounded-2xl font-bold hover:bg-red-600 transition-all duration-200 hover:scale-105 active:scale-95 shadow-xl"
-                onClick={() => setShowReceipt(false)}
+                onClick={resetCart}
               >
                 <X size={20} />
                 Close
@@ -376,6 +467,30 @@ export function POSInterface() {
           </div>
         </div>
       )}
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #printable-receipt, #printable-receipt * {
+            visibility: visible;
+          }
+          #printable-receipt {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          .print\\:hidden {
+            display: none !important;
+          }
+        }
+      `}} />
     </div>
   );
 }

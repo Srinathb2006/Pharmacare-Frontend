@@ -1,142 +1,76 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { api } from '../services/api';
+import { toast } from 'sonner';
 
 const InventoryContext = createContext(undefined);
 
-const initialInventoryData = [
-    {
-        id: "1",
-        name: "Paracetamol 500mg",
-        batchNo: "BT001",
-        manufactureDate: "2024-06-15",
-        expiry: "2025-12-31",
-        quantity: 250,
-        supplier: "MedSupply Co",
-        category: "Pain Relief",
-        reorderLevel: 100,
-        status: "",
-        price: 15.50
-    },
-    {
-        id: "2",
-        name: "Amoxicillin 250mg",
-        batchNo: "BT002",
-        manufactureDate: "2024-04-10",
-        expiry: "2025-10-15",
-        quantity: 45,
-        supplier: "PharmaDist",
-        category: "Antibiotics",
-        reorderLevel: 50,
-        status: "Low Stock",
-        price: 45.00
-    },
-    {
-        id: "3",
-        name: "Ibuprofen 400mg",
-        batchNo: "BT003",
-        manufactureDate: "2024-09-20",
-        expiry: "2026-03-20",
-        quantity: 320,
-        supplier: "MedSupply Co",
-        category: "Pain Relief",
-        reorderLevel: 100,
-        status: "Near Expiry",
-        price: 22.75
-    },
-    {
-        id: "4",
-        name: "Cetirizine 10mg",
-        batchNo: "BT004",
-        manufactureDate: "2024-02-10",
-        expiry: "2025-08-10",
-        quantity: 150,
-        supplier: "HealthCare Ltd",
-        category: "Antihistamines",
-        reorderLevel: 50,
-        status: "",
-        price: 12.00
-    },
-    {
-        id: "5",
-        name: "Omeprazole 20mg",
-        batchNo: "BT005",
-        manufactureDate: "2024-05-25",
-        expiry: "2025-11-25",
-        quantity: 30,
-        supplier: "PharmaDist",
-        category: "Gastrointestinal",
-        reorderLevel: 50,
-        status: "Low Stock",
-        price: 35.50
-    },
-    {
-        id: "6",
-        name: "Aspirin 75mg",
-        batchNo: "BT006",
-        manufactureDate: "2023-12-15",
-        expiry: "2025-06-15",
-        quantity: 180,
-        supplier: "MedSupply Co",
-        category: "Cardiovascular",
-        reorderLevel: 100,
-        status: "",
-        price: 8.25
-    }
-];
-
 export function InventoryProvider({ children }) {
-    const [inventoryData, setInventoryData] = useState(initialInventoryData);
+    const [inventoryData, setInventoryData] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    const addBatch = (newBatch) => {
-        let status = "";
-        const quantity = parseInt(newBatch.quantity);
-        const expiryDate = new Date(newBatch.expiry);
-        const today = new Date();
-        const daysUntilExpiry = Math.floor((expiryDate - today) / (1000 * 60 * 60 * 24));
+    useEffect(() => {
+        fetchInventory();
+    }, []);
 
-        let reorderLevel = 50;
-        if (newBatch.category?.includes("Pain")) reorderLevel = 100;
-
-        if (quantity <= reorderLevel) {
-            status = "Low Stock";
-        } else if (daysUntilExpiry <= 90) {
-            status = "Near Expiry";
+    const fetchInventory = async () => {
+        setLoading(true);
+        try {
+            const data = await api.get('/api/medicines');
+            setInventoryData(data || []);
+        } catch (error) {
+            console.error('Failed to fetch inventory:', error);
+            toast.error('Failed to load inventory data');
+        } finally {
+            setLoading(false);
         }
-
-        const batchWithStatus = {
-            ...newBatch,
-            id: String(inventoryData.length + 1),
-            status,
-            reorderLevel
-        };
-
-        setInventoryData(prev => [...prev, batchWithStatus]);
     };
 
-    const deductStock = (items) => {
-        setInventoryData(prev => prev.map(item => {
-            const soldItem = items.find(i => i.id === item.id);
-            if (soldItem) {
-                const newQuantity = Math.max(0, item.quantity - soldItem.quantity);
-                let newStatus = item.status;
-                if (newQuantity <= item.reorderLevel) {
-                    newStatus = "Low Stock";
-                }
-                return { ...item, quantity: newQuantity, status: newStatus };
+    const addBatch = async (newBatch) => {
+        try {
+            const addedMedicine = await api.post('/api/medicines', newBatch);
+            await fetchInventory(); // Refresh to get the correct structure from backend
+            toast.success('Medicine added successfully');
+            return addedMedicine;
+        } catch (error) {
+            toast.error(error.message || 'Failed to add medicine');
+            throw error;
+        }
+    };
+
+    const deductStock = async (items) => {
+        try {
+            // Processing items one by one or via a bulk endpoint if available
+            // Based on your controller, deductStock takes one item at a time or a request
+            for (const item of items) {
+                await api.post('/api/medicines/deduct', {
+                    medicineId: item.id,
+                    quantity: item.quantity
+                });
             }
-            return item;
-        }));
+            await fetchInventory();
+        } catch (error) {
+            console.error('Failed to deduct stock:', error);
+        }
     };
 
-    const deleteBatch = (id) => {
-        setInventoryData(prev => prev.filter(item => item.id !== id));
+    const deleteBatch = async (batchNo) => {
+        try {
+            await api.delete(`/api/medicines/batch/${batchNo}`);
+            setInventoryData(prev => prev.filter(item => item.batchNo !== batchNo));
+            toast.success('Batch removed');
+        } catch (error) {
+            toast.error(error.message || 'Failed to delete batch');
+        }
     };
 
     return (
         <InventoryContext.Provider value={{
             inventoryData,
+            loading,
             addBatch,
             deductStock,
-            deleteBatch
+            deleteBatch,
+            refreshInventory: fetchInventory
         }}>
             {children}
         </InventoryContext.Provider>

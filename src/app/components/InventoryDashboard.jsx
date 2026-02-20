@@ -34,30 +34,31 @@ export function InventoryDashboard() {
   const [filterExpiry, setFilterExpiry] = useState("all");
 
   const totalItems = inventoryData.length;
-  const lowStockItems = inventoryData.filter(item => item.status === "Low Stock").length;
-  const expiringSoonItems = inventoryData.filter(item => item.status === "Near Expiry").length;
-  const wellStockedItems = inventoryData.filter(item => !item.status && item.quantity > 100).length;
+  const lowStockItems = inventoryData.filter(item => item.status === "LOW STOCK").length;
+  const expiringSoonItems = inventoryData.filter(item => item.status === "NEAR EXPIRY").length;
+  const wellStockedItems = inventoryData.filter(item => item.status === "IN STOCK").length;
 
-  const suppliers = ["all", ...new Set(inventoryData.map(item => item.supplier))];
+  const suppliers = ["all", ...new Set(inventoryData.map(item => item.supplierName || item.supplier))];
 
   const filteredData = inventoryData.filter(item => {
+    const sName = (item.supplierName || item.supplier || "").toLowerCase();
     const matchesSearch =
       item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.batchNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.supplier.toLowerCase().includes(searchTerm.toLowerCase());
+      sName.includes(searchTerm.toLowerCase());
 
     const matchesStatus = filterStatus === "all" || item.status === filterStatus;
 
-    const matchesSupplier = filterSupplier === "all" || item.supplier === filterSupplier;
+    const matchesSupplier = filterSupplier === "all" || (item.supplierName || item.supplier) === filterSupplier;
 
     let matchesExpiry = true;
     if (filterExpiry === "expiring") {
-      const expiryDate = new Date(item.expiry);
+      const expiryDate = new Date(item.expiryDate || item.expiry);
       const today = new Date();
       const daysUntilExpiry = Math.floor((expiryDate - today) / (1000 * 60 * 60 * 24));
       matchesExpiry = daysUntilExpiry <= 90;
     } else if (filterExpiry === "expired") {
-      const expiryDate = new Date(item.expiry);
+      const expiryDate = new Date(item.expiryDate || item.expiry);
       const today = new Date();
       matchesExpiry = expiryDate < today;
     }
@@ -193,9 +194,9 @@ export function InventoryDashboard() {
                       onChange={(e) => setFilterStatus(e.target.value)}
                     >
                       <option value="all">All Status</option>
-                      <option value="Low Stock">Low Stock</option>
-                      <option value="Near Expiry">Near Expiry</option>
-                      <option value="">No Status</option>
+                      <option value="LOW STOCK">Low Stock</option>
+                      <option value="NEAR EXPIRY">Near Expiry</option>
+                      <option value="IN STOCK">In Stock</option>
                     </select>
                   </div>
 
@@ -257,6 +258,7 @@ export function InventoryDashboard() {
                 <th className="text-left py-4 px-3 font-bold text-gray-600 border-b border-gray-100 tracking-wide">Mfg. Date</th>
                 <th className="text-left py-4 px-3 font-bold text-gray-600 border-b border-gray-100 tracking-wide">Expiry Date</th>
                 <th className="text-left py-4 px-3 font-bold text-gray-600 border-b border-gray-100 tracking-wide">Quantity</th>
+                <th className="text-left py-4 px-3 font-bold text-gray-600 border-b border-gray-100 tracking-wide">Price</th>
                 <th className="text-left py-4 px-3 font-bold text-gray-600 border-b border-gray-100 tracking-wide">Supplier</th>
                 <th className="text-left py-4 px-3 font-bold text-gray-600 border-b border-gray-100 tracking-wide">Status</th>
                 <th className="text-left py-4 px-3 font-bold text-gray-600 border-b border-gray-100 tracking-wide">Actions</th>
@@ -274,15 +276,17 @@ export function InventoryDashboard() {
                     </div>
                   </td>
                   <td className="py-4 px-3 text-gray-600 font-medium tracking-wide">{item.batchNo}</td>
-                  <td className="py-4 px-3 text-gray-500 tracking-wide">{item.manufactureDate}</td>
-                  <td className="py-4 px-3 text-gray-500 font-medium whitespace-nowrap tracking-wide">{item.expiry}</td>
+                  <td className="py-4 px-3 text-gray-500 tracking-wide">{item.mfgDate || item.manufactureDate}</td>
+                  <td className="py-4 px-3 text-gray-500 font-medium whitespace-nowrap tracking-wide">{item.expiryDate || item.expiry}</td>
                   <td className="py-4 px-3 text-gray-900 font-bold tabular-nums">{item.quantity}</td>
-                  <td className="py-4 px-3 text-gray-600 font-medium tracking-wide">{item.supplier}</td>
+                  <td className="py-4 px-3 text-gray-900 font-bold tabular-nums">₹{Number(item.price || item.unitPrice || 0).toFixed(2)}</td>
+                  <td className="py-4 px-3 text-gray-600 font-medium tracking-wide">{item.supplierName || item.supplier || "N/A"}</td>
                   <td className="py-4 px-3">
                     {item.status && (
-                      <span className={`px-2.5 py-1 rounded-full text-[0.7rem] font-bold uppercase tracking-wider whitespace-nowrap shadow-sm ${item.status === 'Low Stock' ? 'bg-red-50 text-red-600 ring-1 ring-inset ring-red-100' :
-                        item.status === 'Near Expiry' ? 'bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100' :
-                          'bg-gray-50 text-gray-500'
+                      <span className={`px-2.5 py-1 rounded-full text-[0.7rem] font-bold uppercase tracking-wider whitespace-nowrap shadow-sm ${item.status === 'LOW STOCK' ? 'bg-red-50 text-red-600 ring-1 ring-inset ring-red-100' :
+                        item.status === 'NEAR EXPIRY' ? 'bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-100' :
+                          item.status === 'IN STOCK' ? 'bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100' :
+                            'bg-gray-50 text-gray-500'
                         }`}>
                         {item.status}
                       </span>
@@ -291,7 +295,7 @@ export function InventoryDashboard() {
                   <td className="py-4 px-3">
                     <button
                       className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200 hover:scale-110 active:scale-95"
-                      onClick={() => handleDelete(item.id)}
+                      onClick={() => handleDelete(item.batchNo)}
                       title="Delete"
                     >
                       <Trash2 size={16} />
@@ -322,7 +326,7 @@ export function InventoryDashboard() {
               <AlertTriangle size={32} />
             </div>
             <h3 className="text-xl font-bold text-gray-900 text-center mb-2">Confirm Delete</h3>
-            <p className="text-gray-500 text-center mb-1">Are you sure you want to delete this medicine batch?</p>
+            <p className="text-gray-500 text-center mb-1">Are you sure you want to delete batch <b>{itemToDelete}</b>?</p>
             <p className="text-red-500 text-sm font-semibold text-center mb-8">This action cannot be undone.</p>
             <div className="grid grid-cols-2 gap-4">
               <button

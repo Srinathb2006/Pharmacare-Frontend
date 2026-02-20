@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Upload } from 'lucide-react';
 import { usePrescriptions } from '../contexts/PrescriptionContext.jsx';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { toast } from 'sonner';
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -30,8 +31,10 @@ const prescriptionSchema = yup.object({
 
 export function AddPrescription() {
     const navigate = useNavigate();
-    const { addPrescription } = usePrescriptions();
+    const { uploadPrescription } = usePrescriptions();
+    const { user } = useAuth();
     const [selectedFile, setSelectedFile] = useState(null);
+    const [isUploading, setIsUploading] = useState(false);
 
     const {
         register,
@@ -47,28 +50,29 @@ export function AddPrescription() {
         }
     };
 
-    const getCurrentDateTime = () => {
-        const now = new Date();
-        const date = now.toISOString().split('T')[0];
-        const time = now.toTimeString().split(' ')[0].substring(0, 5);
-        return `${date} ${time}`;
-    };
+    const onSubmit = async (data) => {
+        if (!selectedFile) {
+            toast.error("Please upload an image of the prescription");
+            return;
+        }
 
-    const onSubmit = (data) => {
-        const newRx = {
-            id: `RX${Date.now().toString().slice(-4)}`,
-            patientName: data.patientName,
-            patientId: data.patientId,
-            doctorName: data.doctorName,
-            uploadDate: getCurrentDateTime(),
-            status: "Pending",
-            medicines: data.medicines.split('\n').filter(m => m.trim()),
-            prescriptionImage: selectedFile ? selectedFile.name : "prescription.jpg",
-        };
+        setIsUploading(true);
+        try {
+            // Format medicines as an array
+            const patientInfo = {
+                ...data,
+                medicines: data.medicines.split('\n').filter(m => m.trim())
+            };
 
-        addPrescription(newRx);
-        toast.success('Prescription added successfully!');
-        navigate('/prescriptions');
+            // Using your new controller's upload method
+            // Passing userId as required by your controller: @RequestParam Long userId
+            await uploadPrescription(selectedFile, user?.id || 1, patientInfo);
+            navigate('/prescriptions');
+        } catch (error) {
+            console.error("Upload error:", error);
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     return (
@@ -189,10 +193,15 @@ export function AddPrescription() {
                         </button>
                         <button
                             type="submit"
-                            className="flex items-center justify-center gap-3 px-10 py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 transition-all active:scale-[0.98] shadow-2xl shadow-blue-100 group"
+                            className="flex items-center justify-center gap-3 px-10 py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 transition-all active:scale-[0.98] shadow-2xl shadow-blue-100 group disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled={isUploading}
                         >
-                            <Save size={20} className="group-hover:scale-110 transition-transform" />
-                            Save Prescription
+                            {isUploading ? (
+                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                                <Save size={20} className="group-hover:scale-110 transition-transform" />
+                            )}
+                            {isUploading ? 'Uploading...' : 'Save Prescription'}
                         </button>
                     </div>
                 </form>

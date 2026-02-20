@@ -1,55 +1,15 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { authService, api } from '../services/api';
 
 const AuthContext = createContext(undefined);
 
-const VALID_USERS = [
-  {
-    email: "admin@pharmacare.com",
-    password: "123456",
-    role: "admin",
-    name: "Admin",
-    id: "1"
-  },
-  {
-    email: "pharmacist@pharmacare.com",
-    password: "123456",
-    role: "pharmacist",
-    name: "Pharmacist",
-    id: "2"
-  },
-  {
-    email: "inventory@pharmacare.com",
-    password: "123456",
-    role: "inventory",
-    name: "Inventory Manager",
-    id: "3"
-  },
-];
-
 export function AuthProvider({ children }) {
-  const [users, setUsers] = useState(() => {
-    const stored = localStorage.getItem('pharmacare_users');
-    if (stored) {
-      try {
-        return JSON.parse(stored);
-      } catch {
-        return VALID_USERS;
-      }
-    }
-    return VALID_USERS;
-  });
-
   const [user, setUser] = useState(() => {
     const stored = localStorage.getItem('pharmacare_user');
     if (stored) {
       try {
-        const parsed = JSON.parse(stored);
-        const isValidUser = users.some(u =>
-          u.email === parsed.email &&
-          u.role === parsed.role
-        );
-        return isValidUser ? parsed : null;
+        return JSON.parse(stored);
       } catch {
         return null;
       }
@@ -57,62 +17,90 @@ export function AuthProvider({ children }) {
     return null;
   });
 
-  const login = async (email, password) => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const foundUser = users.find(u =>
-      u.email.toLowerCase() === email.toLowerCase() &&
-      u.password === password
-    );
+  const [users, setUsers] = useState([]);
 
-    if (!foundUser) {
-      throw new Error("Invalid email or password");
+  useEffect(() => {
+    if (user && user.role === 'admin') {
+      fetchUsers();
     }
+  }, [user]);
 
-    const userData = {
-      id: foundUser.id,
-      name: foundUser.name,
-      email: foundUser.email,
-      role: foundUser.role,
-    };
-
-    setUser(userData);
-    localStorage.setItem('pharmacare_user', JSON.stringify(userData));
-    return userData;
+  const fetchUsers = async () => {
+    try {
+      const data = await api.get('/api/users');
+      setUsers(data);
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+    }
   };
 
-  const registerStaff = (staffData) => {
-    const newId = String(users.length + 1);
-    const newUser = {
-      ...staffData,
-      id: newId,
-      status: "Active",
-      joinDate: new Date().toISOString().split('T')[0]
-    };
+  const login = async (email, password) => {
+    try {
+      // Clear old tokens before new login attempt
+      localStorage.removeItem('token');
+      localStorage.removeItem('pharmacare_user');
 
-    const updatedUsers = [...users, newUser];
-    setUsers(updatedUsers);
-    localStorage.setItem('pharmacare_users', JSON.stringify(updatedUsers));
-    toast.success("Staff member registered successfully");
-    return newUser;
+      const response = await authService.login({ email, password });
+      
+      const { token, role, name, id } = response;
+      
+      const userData = {
+        id,
+        name,
+        email,
+        role: String(role).toLowerCase()
+      };
+      
+      localStorage.setItem('token', token);
+      localStorage.setItem('pharmacare_user', JSON.stringify(userData));
+      setUser(userData);
+      
+      toast.success(`Welcome back, ${userData.name}!`);
+      return userData;
+    } catch (error) {
+      console.error("Login error:", error);
+      throw new Error(error.message || "Invalid email or password");
+    }
   };
 
-  const deleteStaff = (id) => {
-    const updatedUsers = users.filter(u => u.id !== id);
-    setUsers(updatedUsers);
-    localStorage.setItem('pharmacare_users', JSON.stringify(updatedUsers));
+  const registerStaff = async (staffData) => {
+    try {
+      await authService.register(staffData);
+      await fetchUsers(); // Refresh list to get real user objects with IDs
+      toast.success("Staff member registered successfully");
+    } catch (error) {
+      toast.error(error.message || "Failed to register staff");
+      throw error;
+    }
   };
 
-  const updateStaffStatus = (id, newStatus) => {
-    const updatedUsers = users.map(u =>
-      u.id === id ? { ...u, status: newStatus } : u
-    );
-    setUsers(updatedUsers);
-    localStorage.setItem('pharmacare_users', JSON.stringify(updatedUsers));
+  const deleteStaff = async (id) => {
+    try {
+      await api.delete(`/api/users/${id}`);
+      setUsers(prev => prev.filter(u => u.id !== id));
+      toast.success("Staff member removed");
+    } catch (error) {
+      toast.error(error.message || "Failed to delete staff");
+    }
+  };
+
+  const updateStaffStatus = async (id, targetStatus) => {
+    try {
+      // Your backend uses name().equals("Inactive") which implies CamelCase constants like "Active" and "Inactive"
+      // Ensure targetStatus is passed correctly as a query param
+      await api.patch(`/api/users/${id}/status`, { status: targetStatus });
+      setUsers(prev => prev.map(u => u.id === id ? { ...u, status: targetStatus } : u));
+      toast.success(`Status updated to ${targetStatus}`);
+    } catch (error) {
+      toast.error(error.message || "Failed to update status");
+    }
   };
 
   const logout = () => {
     setUser(null);
     localStorage.removeItem('pharmacare_user');
+    localStorage.removeItem('token');
+    toast.info("Logged out successfully");
   };
 
   return (
