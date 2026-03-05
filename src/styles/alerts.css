@@ -1,0 +1,232 @@
+.pharma-alert-container {
+  z-index: 9999 !important;
+}
+
+.pharma-modal {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.5) !important;
+  border-radius: 24px !important;
+  padding: 32px 28px !important;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.15), 
+              0 10px 30px -5px rgba(15, 23, 42, 0.08) !important;
+  animation: slideIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  max-width: 480px !important;
+}
+
+.pharma-modal-title {
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  color: #1e293b !important;
+  margin-bottom: 12px !important;
+  letter-spacing: -0.5px !important;
+  line-height: 1.2 !important;
+}
+
+.pharma-modal-content {
+  font-size: 14px !important;
+  color: #64748b !important;
+  font-weight: 500 !important;
+  line-height: 1.6 !important;
+  margin: 16px 0 24px 0 !important;
+  letter-spacing: 0.3px !important;
+}
+
+.pharma-modal-actions {
+  display: flex !important;
+  gap: 12px !important;
+  margin-top: 28px !important;
+  justify-content: flex-end !important;
+}
+
+.pharma-confirm-btn,
+.pharma-cancel-btn,
+.pharma-deny-btn {
+  padding: 12px 24px !important;
+  border-radius: 14px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.5px !important;
+  border: none !important;
+  cursor: pointer !important;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  min-width: 100px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  outline: none !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+.pharma-confirm-btn {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: white !important;
+  box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.3) !important;
+}
+
+.pharma-confirm-btn:hover {
+  box-shadow: 0 15px 35px -5px rgba(16, 185, 129, 0.4) !important;
+  transform: translateY(-2px) !important;
+}
+
+.pharma-confirm-btn:active {
+  transform: translateY(0) !important;
+  box-shadow: 0 5px 15px -3px rgba(16, 185, 129, 0.2) !important;
+}
+
+.pharma-cancel-btn {
+  background: #e2e8f0 !important;
+  color: #64748b !important;
+  box-shadow: 0 4px 12px -2px rgba(100, 116, 139, 0.1) !important;
+}
+
+.pharma-cancel-btn:hover {
+  background: #cbd5e1 !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 20px -3px rgba(100, 116, 139, 0.15) !important;
+}
+
+.pharma-cancel-btn:active {
+  transform: translateY(0) !important;
+  box-shadow: 0 4px 10px -2px rgba(100, 116, 139, 0.08) !important;
+}
+
+.pharma-deny-btn {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+  color: white !important;
+  box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.3) !important;
+}
+
+.pharma-deny-btn:hover {
+  box-shadow: 0 15px 35px -5px rgba(239, 68, 68, 0.4) !important;
+  transform: translateY(-2px) !important;
+}
+
+.pharma-deny-btn:active {
+  transform: translateY(0) !important;
+  box-shadow: 0 5px 15px -3px rgba(239, 68, 68, 0.2) !important;
+}
+
+.swal2-icon {
+  width: 60px !important;
+  height: 60px !important;
+  margin: 0 auto 12px !important;
+}
+
+.swal2-icon.swal2-warning {
+  border-color: #f59e0b !important;
+  background-color: #fef3c7 !important;
+}
+
+.swal2-icon.swal2-warning [class*='swal2-icon-content'] {
+  color: #d97706 !important;
+}
+
+.swal2-icon.swal2-success {
+  border-color: #10b981 !important;
+  background-color: #ecfdf5 !important;
+}
+
+.swal2-icon.swal2-success [class*='swal2-icon-content'] {
+  color: #059669 !important;
+}
+
+.swal2-icon.swal2-error {
+  border-color: #ef4444 !important;
+  background-color: #fef2f2 !important;
+}
+
+.swal2-icon.swal2-error [class*='swal2-icon-content'] {
+  color: #dc2626 !important;
+}
+
+.swal2-popup.swal2-icon-info.swal2-question {
+  border-color: #3b82f6 !important;
+  background-color: #eff6ff !important;
+}
+
+.pharma-toast {
+  background: rgba(255, 255, 255, 0.98) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.6) !important;
+  border-radius: 16px !important;
+  padding: 16px 20px !important;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1),
+              0 10px 10px -5px rgba(15, 23, 42, 0.04) !important;
+  margin: 16px !important;
+  animation: slideInRight 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+.pharma-toast-title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  margin: 0 !important;
+  letter-spacing: 0.3px !important;
+}
+
+.swal2-html-container {
+  margin: 0 !important;
+}
+
+.swal2-backdrop {
+  background-color: rgba(15, 23, 42, 0.4) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .pharma-modal {
+    padding: 24px 20px !important;
+    max-width: 90vw !important;
+  }
+
+  .pharma-modal-title {
+    font-size: 20px !important;
+  }
+
+  .pharma-modal-content {
+    font-size: 13px !important;
+  }
+
+  .pharma-modal-actions {
+    flex-direction: column-reverse !important;
+    gap: 10px !important;
+  }
+
+  .pharma-confirm-btn,
+  .pharma-cancel-btn,
+  .pharma-deny-btn {
+    width: 100% !important;
+    min-width: unset !important;
+  }
+
+  .pharma-toast {
+    margin: 8px !important;
+    margin-right: 12px !important;
+  }
+}

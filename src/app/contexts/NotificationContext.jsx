@@ -18,8 +18,9 @@ export function NotificationProvider({ children }) {
       // Use lowercase role to match your backend SecurityConfig matchers
       const role = String(user.role).toLowerCase();
       const data = await notificationService.getByRole(role);
-      setNotifications(data || []);
-      setUnreadCount((data || []).filter(n => !n.read).length);
+      const notificationsArray = Array.isArray(data) ? data : [];
+      setNotifications(notificationsArray);
+      setUnreadCount(notificationsArray.filter(n => !n.read).length);
     } catch (error) {
       console.error('Failed to fetch notifications:', error);
     } finally {

@@ -13,29 +13,109 @@ import {
   Filter,
   Download
 } from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell
-} from "recharts";
 import { useSales } from "../contexts/SalesContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useInventory } from "../contexts/InventoryContext.jsx";
+import { api } from "../services/api.js";
+import { useState, useEffect, useMemo } from "react";
+import { RevenueChart } from "./RevenueChart.jsx";
 
 export function AdminDashboard() {
-  const { users } = useAuth();
-  const { totalSales, salesData } = useSales();
+  const { users: rawUsers } = useAuth();
+  const users = Array.isArray(rawUsers) ? rawUsers : [];
+  const { salesData: contextSalesData } = useSales();
   const { inventoryData } = useInventory();
+  const [expiringMedicines, setExpiringMedicines] = useState([]);
+  const [bills, setBills] = useState([]);
+  const [billsLoading, setBillsLoading] = useState(false);
+
+  const sampleSalesData = [
+    { month: 'Jan', sales: 45000 },
+    { month: 'Feb', sales: 52000 },
+    { month: 'Mar', sales: 48000 },
+    { month: 'Apr', sales: 61000 },
+    { month: 'May', sales: 55000 },
+    { month: 'Jun', sales: 67000 },
+    { month: 'Jul', sales: 72000 },
+    { month: 'Aug', sales: 68000 },
+    { month: 'Sep', sales: 75000 },
+    { month: 'Oct', sales: 82000 },
+    { month: 'Nov', sales: 88000 },
+    { month: 'Dec', sales: 95000 }
+  ];
+
+  const salesData = contextSalesData && contextSalesData.length > 0 ? contextSalesData : sampleSalesData;
+
+  const { totalSalesAmount, totalTransactionCount, avgTicketValue } = useMemo(() => {
+    const paidBills = bills.filter(bill => {
+      const status = (bill.status || '').toUpperCase();
+      return status === 'PAID' || status === '';
+    });
+
+    const sales = paidBills.reduce((sum, bill) => {
+      const amount = bill.totalAmount || bill.amount || bill.total || 0;
+      return sum + Number(amount);
+    }, 0);
+    const txnCount = paidBills.length;
+    const avgTicket = txnCount > 0 ? sales / txnCount : 0;
+
+    console.log('Metrics Calculated:', { paidBills: txnCount, totalSales: sales, avgTicket });
+
+    return {
+      totalSalesAmount: sales,
+      totalTransactionCount: txnCount,
+      avgTicketValue: avgTicket
+    };
+  }, [bills]);
 
   const totalProducts = inventoryData.length;
-  const nearExpiryCount = inventoryData.filter(item => item.status === "Near Expiry").length;
+
+  const fetchBills = async () => {
+    setBillsLoading(true);
+    try {
+      const billsData = await api.get('/api/billing');
+      console.log('Bills fetched:', billsData);
+      setBills(Array.isArray(billsData) ? billsData : []);
+    } catch (error) {
+      console.error('Error fetching bills:', error);
+      setBills([]);
+    } finally {
+      setBillsLoading(false);
+    }
+  };
+
+  const fetchExpiringMedicines = async () => {
+    try {
+      const expiryData = await api.get('/api/medicines/expiring-soon');
+      console.log('Expiring medicines:', expiryData);
+      setExpiringMedicines(Array.isArray(expiryData) ? expiryData : []);
+    } catch (error) {
+      console.error('Error fetching expiring medicines:', error);
+      setExpiringMedicines([]);
+    }
+  };
+
+  useEffect(() => {
+    fetchBills();
+    fetchExpiringMedicines();
+
+    const interval = setInterval(() => {
+      fetchBills();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const nearExpiryCount = expiringMedicines.length;
+
+  const revenueChartData = useMemo(() => {
+    return (salesData || []).map(item => ({
+      month: item.month,
+      amount: item.sales || 0
+    }));
+  }, [salesData]);
+
+  console.log('Dashboard Metrics:', { totalSalesAmount, totalTransactionCount, avgTicketValue, nearExpiryCount });
 
   return (
     <div className="p-4 md:p-6 bg-gradient-to-br from-slate-50 via-slate-50 to-slate-100/50 min-h-screen flex flex-col gap-8 text-slate-800">
@@ -43,16 +123,6 @@ export function AdminDashboard() {
         <div className="space-y-1">
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Pharmacy Overview</h1>
           <p className="text-slate-500 text-[0.95rem] tracking-wide">Welcome back, Admin. Here's what's happening today.</p>
-        </div>
-        <div className="flex gap-3 w-full sm:w-auto">
-          <div className="flex-1 sm:flex-none flex items-center justify-center gap-2.5 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 cursor-pointer transition-all duration-200 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md hover:scale-[1.02] active:scale-[0.98] shadow-sm">
-            <Calendar size={18} className="transition-transform duration-200 group-hover:scale-110" />
-            <span className="tracking-wide">Last 30 Days</span>
-          </div>
-          <button className="flex-1 sm:flex-none flex items-center justify-center gap-2.5 px-4 py-2.5 bg-gradient-to-r from-slate-900 to-slate-800 text-white border-none rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200 hover:from-slate-800 hover:to-slate-700 hover:scale-[1.02] hover:shadow-lg active:scale-[0.98] shadow-md">
-            <Download size={18} className="transition-transform duration-200 group-hover:scale-110" />
-            <span className="tracking-wide">Export Data</span>
-          </button>
         </div>
       </div>
 
@@ -64,7 +134,7 @@ export function AdminDashboard() {
           <div className="flex flex-col">
             <span className="text-sm font-semibold text-slate-500 mb-1 tracking-wide">Total Revenue</span>
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-slate-900 tracking-tight">₹{totalSales.toLocaleString()}</span>
+              <span className="text-2xl font-bold text-slate-900 tracking-tight">₹{totalSalesAmount.toLocaleString()}</span>
               <span className="text-[0.75rem] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5 bg-emerald-100 text-emerald-700 shadow-sm">
                 <ArrowUpRight size={14} /> 12%
               </span>
@@ -119,60 +189,7 @@ export function AdminDashboard() {
       </div>
 
       <div className="grid grid-cols-1 gap-6">
-        <div className="bg-white p-6 rounded-[1.25rem] border border-slate-200/80 shadow-lg hover:shadow-xl transition-all duration-300">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-[1.125rem] font-bold text-slate-800 tracking-tight">Revenue & Sales Analysis</h3>
-            <div className="flex gap-4 text-[0.8125rem] text-slate-500 font-semibold">
-              <span className="flex items-center gap-1.5 tracking-wide"><span className="w-2 h-2 rounded-full bg-blue-500 shadow-sm"></span> Revenue</span>
-              <span className="flex items-center gap-1.5 tracking-wide"><span className="w-2 h-2 rounded-full bg-blue-300 shadow-sm"></span> Sales</span>
-            </div>
-          </div>
-          <div className="w-full">
-            <ResponsiveContainer width="100%" height={320}>
-              <AreaChart data={salesData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.1} />
-                    <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                <XAxis
-                  dataKey="month"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#6B7280', fontSize: 12 }}
-                  dy={10}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#6B7280', fontSize: 12 }}
-                  tickFormatter={(value) => `₹${value / 1000}k`}
-                />
-                <Tooltip
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="sales"
-                  stroke="#3B82F6"
-                  strokeWidth={3}
-                  fillOpacity={1}
-                  fill="url(#colorRevenue)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="profit"
-                  stroke="#93C5FD"
-                  strokeWidth={2}
-                  strokeDasharray="5 5"
-                  fill="transparent"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        <RevenueChart revenueData={revenueChartData} />
       </div>
 
       <div className="bg-white rounded-[1.25rem] border border-slate-200/80 overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300">

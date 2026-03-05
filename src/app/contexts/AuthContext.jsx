@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { toast } from 'sonner';
 import { authService, api } from '../services/api';
+import { notifySuccess, notifyError, notifyInfo } from '../../utils/notification.jsx';
 
 const AuthContext = createContext(undefined);
 
@@ -28,9 +28,10 @@ export function AuthProvider({ children }) {
   const fetchUsers = async () => {
     try {
       const data = await api.get('/api/users');
-      setUsers(data);
+      setUsers(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Failed to fetch users:', error);
+      setUsers([]);
     }
   };
 
@@ -41,6 +42,10 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('pharmacare_user');
 
       const response = await authService.login({ email, password });
+      
+      if (response.firstLogin) {
+        return { firstLogin: true, email };
+      }
       
       const { token, role, name, id } = response;
       
@@ -55,7 +60,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem('pharmacare_user', JSON.stringify(userData));
       setUser(userData);
       
-      toast.success(`Welcome back, ${userData.name}!`);
+      notifySuccess(`Welcome back, ${userData.name}!`);
       return userData;
     } catch (error) {
       console.error("Login error:", error);
@@ -63,13 +68,49 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const changePassword = async (email, newPassword) => {
+    try {
+      await api.post('/api/users/change-password', {
+        email,
+        newPassword
+      });
+      return true;
+    } catch (error) {
+      console.error("Change password error:", error);
+      throw new Error(error.message || "Failed to change password");
+    }
+  };
+
+  const forgotPassword = async (email) => {
+    try {
+      const response = await api.post('/api/auth/forgot-password', { email });
+      return response;
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      throw new Error(error.message || "Failed to process forgot password request");
+    }
+  };
+
+  const resetPassword = async (token, newPassword) => {
+    try {
+      const response = await api.post('/api/auth/reset-password', {
+        token,
+        newPassword
+      });
+      return response;
+    } catch (error) {
+      console.error("Reset password error:", error);
+      throw new Error(error.message || "Failed to reset password");
+    }
+  };
+
   const registerStaff = async (staffData) => {
     try {
       await authService.register(staffData);
       await fetchUsers(); // Refresh list to get real user objects with IDs
-      toast.success("Staff member registered successfully");
+      notifySuccess("Staff member registered successfully");
     } catch (error) {
-      toast.error(error.message || "Failed to register staff");
+      notifyError(error.message || "Failed to register staff");
       throw error;
     }
   };
@@ -78,9 +119,9 @@ export function AuthProvider({ children }) {
     try {
       await api.delete(`/api/users/${id}`);
       setUsers(prev => prev.filter(u => u.id !== id));
-      toast.success("Staff member removed");
+      notifySuccess("Staff member removed");
     } catch (error) {
-      toast.error(error.message || "Failed to delete staff");
+      notifyError(error.message || "Failed to delete staff");
     }
   };
 
@@ -90,9 +131,9 @@ export function AuthProvider({ children }) {
       // Ensure targetStatus is passed correctly as a query param
       await api.patch(`/api/users/${id}/status`, { status: targetStatus });
       setUsers(prev => prev.map(u => u.id === id ? { ...u, status: targetStatus } : u));
-      toast.success(`Status updated to ${targetStatus}`);
+      notifySuccess(`Status updated to ${targetStatus}`);
     } catch (error) {
-      toast.error(error.message || "Failed to update status");
+      notifyError(error.message || "Failed to update status");
     }
   };
 
@@ -100,7 +141,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     localStorage.removeItem('pharmacare_user');
     localStorage.removeItem('token');
-    toast.info("Logged out successfully");
+    notifyInfo("Logged out successfully");
   };
 
   return (
@@ -109,6 +150,9 @@ export function AuthProvider({ children }) {
       users,
       login,
       logout,
+      changePassword,
+      forgotPassword,
+      resetPassword,
       registerStaff,
       deleteStaff,
       updateStaffStatus,

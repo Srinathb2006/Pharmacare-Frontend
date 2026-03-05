@@ -1,55 +1,59 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import path from 'path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-  ],
-  server: {
-    proxy: {
-      '/api/auth': { 
-        target: 'http://localhost:9092', 
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
-      },
-      '/api/users': { 
-        target: 'http://localhost:9092', 
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
-      },
-      '/api/medicines': { target: 'http://localhost:9093', changeOrigin: true },
-      '/api/dashboard': { target: 'http://localhost:9093', changeOrigin: true },
-      '/api/suppliers': { target: 'http://localhost:9093', changeOrigin: true },
-      '/api/purchase-orders': { target: 'http://localhost:9093', changeOrigin: true },
-      '/api/billing': { target: 'http://localhost:8083', changeOrigin: true },
-      '/api/bills': { target: 'http://localhost:8083', changeOrigin: true },
-      '/api/reports': { target: 'http://localhost:8083', changeOrigin: true },
-      '/api/prescriptions': { target: 'http://localhost:8083', changeOrigin: true },
-      '/api/payment': { target: 'http://localhost:9095', changeOrigin: true },
-      '/api/notifications': { 
-        target: 'http://localhost:9096', 
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
-      },
-      '/api/password': { 
-        target: 'http://localhost:9096', 
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
-      },
-      '/api/settings': { 
-        target: 'http://localhost:9096', 
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+    ],
+    server: {
+      proxy: {
+        '/api/auth': {
+          target: env.VITE_AUTH_URL,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, '')
+        },
+        '/api/users': {
+          target: env.VITE_AUTH_URL,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, '')
+        },
+        '/api/medicines': { target: env.VITE_INVENTORY_URL, changeOrigin: true },
+        '/api/dashboard': { target: env.VITE_BILLING_URL, changeOrigin: true },
+        '/api/suppliers': { target: env.VITE_INVENTORY_URL, changeOrigin: true },
+        '/api/purchase-orders': { target: env.VITE_INVENTORY_URL, changeOrigin: true },
+        '/api/billing': { target: env.VITE_BILLING_URL, changeOrigin: true },
+        '/api/bills': { target: env.VITE_BILLING_URL, changeOrigin: true },
+        '/api/reports/export': { target: env.VITE_REPORT_URL, changeOrigin: true },
+        '/api/reports': { target: env.VITE_BILLING_URL, changeOrigin: true },
+        '/api/prescriptions': { target: env.VITE_BILLING_URL, changeOrigin: true },
+        '/api/payment': { target: env.VITE_PAYMENT_URL, changeOrigin: true },
+        '/api/notifications': {
+          target: env.VITE_NOTIFICATION_URL,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, '')
+        },
+        '/api/password': {
+          target: env.VITE_NOTIFICATION_URL,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, '')
+        },
+        '/api/settings': {
+          target: env.VITE_NOTIFICATION_URL,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, '')
+        },
       },
     },
-  },
-  resolve: {
-    alias: {
-      // Alias @ to the src directory
-      '@': path.resolve(new URL('.', import.meta.url).pathname, 'src'),
+    resolve: {
+      alias: {
+        // Alias @ to the src directory
+        '@': path.resolve(new URL('.', import.meta.url).pathname, 'src'),
+      },
     },
-  },
+  }
 })

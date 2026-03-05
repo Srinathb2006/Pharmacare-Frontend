@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { toast } from 'sonner';
+import { useAuth } from './AuthContext';
 
 const SalesContext = createContext(undefined);
 
 export function SalesProvider({ children }) {
+    const { user } = useAuth();
     const [salesData, setSalesData] = useState([]);
     const [totalSales, setTotalSales] = useState(0);
     const [totalTransactions, setTotalTransactions] = useState(0);
@@ -18,15 +20,34 @@ export function SalesProvider({ children }) {
     const fetchSalesStats = async () => {
         setLoading(true);
         try {
-            // Mapping to your Dashboard and Reports controllers
-            const summary = await api.get('/api/dashboard/summary');
-            // Mocking the chart data if not available in summary, or you can fetch specifically
-            setSalesData(summary.monthlySales || []);
-            setTotalSales(summary.totalSales || 0);
-            setTotalTransactions(summary.totalTransactions || 0);
-            setStaffSales(summary.staffSales || {});
-        } catch (error) {
-            console.error('Failed to fetch sales stats:', error);
+            let totalTxns = 0;
+
+            try {
+                const summary = await api.get('/api/dashboard/summary');
+                setSalesData(Array.isArray(summary.monthlySales) ? summary.monthlySales : []);
+                setTotalSales(summary.totalSales || 0);
+                setTotalTransactions(summary.totalTransactions || 0);
+                setStaffSales(summary.staffSales || {});
+            } catch (summaryError) {
+                console.warn('Dashboard summary endpoint not available, fetching from reports:', summaryError);
+
+                try {
+                    const staffData = await api.get('/api/reports/staff-performance');
+                    if (Array.isArray(staffData) && staffData.length > 0) {
+                        const totalStaffSales = staffData.reduce((sum, staff) => sum + staff.totalSales, 0);
+                        const totalBills = staffData.reduce((sum, staff) => sum + (staff.billCount || 0), 0);
+
+                        setTotalSales(totalStaffSales);
+                        setTotalTransactions(totalBills);
+                        setSalesData([]);
+                        setStaffSales({});
+                    }
+                } catch (error) {
+                    console.error('Failed to fetch from reports:', error);
+                    setTotalSales(0);
+                    setTotalTransactions(0);
+                }
+            }
         } finally {
             setLoading(false);
         }
@@ -34,10 +55,11 @@ export function SalesProvider({ children }) {
 
     const addSale = async (amount, userId, items, customerInfo) => {
         try {
-            // Matching your BillingController.checkout(CheckoutRequest)
             const checkoutData = {
                 customerName: customerInfo.name,
                 customerPhone: customerInfo.phone,
+                staffName: user?.name,
+                staffId: String(user?.id),
                 items: items.map(item => ({
                     medicineId: String(item.id),
                     medicineName: item.name,
@@ -48,12 +70,31 @@ export function SalesProvider({ children }) {
 
             console.log("Sending checkoutData:", JSON.stringify(checkoutData, null, 2));
             const bill = await api.post('/api/billing/checkout', checkoutData);
-            
-            await fetchSalesStats();
+
+            const addedAmount = Number(amount);
+            setTotalSales(prev => prev + addedAmount);
+            setTotalTransactions(prev => prev + 1);
+
+            try {
+                const summary = await api.get('/api/dashboard/summary');
+                setTotalSales(prev => Math.max(prev, summary.totalSales || 0));
+                setTotalTransactions(prev => Math.max(prev, summary.totalTransactions || 0));
+                setSalesData(Array.isArray(summary.monthlySales) ? summary.monthlySales : []);
+                setStaffSales(summary.staffSales || {});
+            } catch (summaryError) {
+                console.warn('Dashboard summary update failed, staying with local tally:', summaryError);
+            }
             toast.success(`Bill generated: #${bill.id}`);
             return bill;
         } catch (error) {
-            toast.error(error.message || 'Failed to process checkout');
+            const errorMessage = error.message || 'Failed to process checkout';
+            if (errorMessage.includes('401') || errorMessage.includes('Unauthorized') || errorMessage.includes('Auth')) {
+                toast.error('Session expired. Please login again to continue.');
+                localStorage.removeItem('token');
+                localStorage.removeItem('pharmacare_user');
+            } else {
+                toast.error(errorMessage);
+            }
             throw error;
         }
     };

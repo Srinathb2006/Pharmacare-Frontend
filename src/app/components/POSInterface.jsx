@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   Search,
-  Barcode,
   Plus,
   Minus,
   Trash2,
@@ -15,7 +14,7 @@ import { useSales } from "../contexts/SalesContext.jsx";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import { useInventory } from "../contexts/InventoryContext.jsx";
 import { toast } from "sonner";
-import { paymentService } from "../services/api.js";
+import { paymentService, billingService } from "../services/api.js";
 import { loadRazorpay } from "../utils/razorpay.js";
 
 export function POSInterface() {
@@ -91,6 +90,11 @@ export function POSInterface() {
       return;
     }
 
+    if (!user) {
+      toast.error("Staff not authenticated. Please login to generate bills.");
+      return;
+    }
+
     setIsProcessing(true);
     try {
       const res = await loadRazorpay();
@@ -126,6 +130,13 @@ export function POSInterface() {
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature
             });
+
+            // Mark bill as PAID on backend
+            try {
+              await billingService.markPaid(bill.id);
+            } catch (markError) {
+              console.warn("Failed to mark bill as paid on backend:", markError);
+            }
 
             toast.success("Payment Successful!");
             await deductStock(cart);
@@ -186,21 +197,15 @@ export function POSInterface() {
           <div className="bg-white p-6 md:p-10 rounded-[2rem] md:rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-200/40">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
               <h3 className="text-xl font-bold text-slate-900 tracking-tight">Medicine Search</h3>
-              <div className="flex items-center gap-4 w-full md:w-auto">
-                <div className="relative flex-1 md:w-80">
-                  <Search size={18} className="absolute top-1/2 left-5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search by Name or batch number..."
-                    className="w-full h-14 pl-14 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all placeholder:text-slate-300"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                </div>
-                <button className="h-14 px-6 bg-slate-900 text-white rounded-2xl flex items-center gap-3 font-bold text-[0.65rem] uppercase tracking-widest hover:bg-slate-800 transition-all shadow-xl shadow-slate-200">
-                  <Barcode size={20} />
-                  Scanner
-                </button>
+              <div className="relative flex-1 md:w-80">
+                <Search size={18} className="absolute top-1/2 left-5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by Name or batch number..."
+                  className="w-full h-14 pl-14 pr-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all placeholder:text-slate-300"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
               </div>
             </div>
 
@@ -410,8 +415,8 @@ export function POSInterface() {
                 <div className="space-y-1">
                   <span className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest">Date & Time</span>
                   <div className="text-base font-bold text-slate-900">
-                    {currentBill?.paymentDate 
-                      ? new Date(currentBill.paymentDate).toLocaleString() 
+                    {currentBill?.paymentDate
+                      ? new Date(currentBill.paymentDate).toLocaleString()
                       : new Date().toLocaleString()}
                   </div>
                 </div>
@@ -468,7 +473,8 @@ export function POSInterface() {
         </div>
       )}
 
-      <style dangerouslySetInnerHTML={{ __html: `
+      <style dangerouslySetInnerHTML={{
+        __html: `
         @media print {
           body * {
             visibility: hidden;

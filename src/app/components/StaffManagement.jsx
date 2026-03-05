@@ -10,48 +10,81 @@ import {
   Phone,
   Shield,
   X,
-  MoreVertical,
-  Check
+  MoreVertical
 } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext.jsx";
+import { CustomDropdown } from "./CustomDropdown.jsx";
+import { notifySuccess, notifyError, confirmDialog, notifyInfo } from "../../utils/notification.jsx";
 
 export function StaffManagement() {
   const { users, registerStaff, deleteStaff, updateStaffStatus } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [newStaff, setNewStaff] = useState({
     name: "",
     email: "",
-    phone: "",
-    role: "pharmacist",
-    password: ""
+    phoneNumber: "",
+    role: "pharmacist"
   });
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   const handleAddStaff = async () => {
-    if (!newStaff.name || !newStaff.email || !newStaff.password) {
-      toast.error("Please fill in all required fields");
+    if (!newStaff.name || !newStaff.email) {
+      notifyError("Name and email are required.");
       return;
     }
 
+    if (!emailRegex.test(newStaff.email)) {
+      notifyInfo("Please enter a valid email address.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
     try {
       await registerStaff(newStaff);
-      setShowAdd(false);
-      setNewStaff({
-        name: "",
-        email: "",
-        phone: "",
-        role: "pharmacist",
-        password: ""
-      });
+      notifySuccess(
+        "Staff member created successfully. Temporary password sent to their email."
+      );
+
+      const resetForm = () => {
+        setNewStaff({
+          name: "",
+          email: "",
+          phoneNumber: "",
+          role: "pharmacist"
+        });
+      };
+
+      resetForm();
+      setTimeout(() => {
+        setShowAdd(false);
+      }, 1000);
     } catch (error) {
-      // toast is already handled in registerStaff
+      if (error.message && error.message.includes("Email already exists")) {
+        notifyInfo("A user with this email already exists.");
+      } else {
+        notifyError(error.message || "Failed to create staff member. Please try again.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
 
   const handleDeleteStaff = async (staff) => {
-    if (window.confirm(`Are you sure you want to remove ${staff.name}?`)) {
+    const confirmed = await confirmDialog({
+      title: `Delete ${staff.name}?`,
+      text: "This staff member's access will be revoked and this action cannot be undone.",
+      icon: 'warning',
+      confirmButtonText: 'Delete',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444',
+    });
+
+    if (confirmed) {
       await deleteStaff(staff.id);
     }
   };
@@ -124,14 +157,13 @@ export function StaffManagement() {
                       </div>
                       <div>
                         <div className="font-bold text-slate-900 tracking-tight">{staff.name}</div>
-                        <div className="text-[0.65rem] font-bold text-blue-500 uppercase tracking-widest mt-0.5">PC-{String(staff.id).padStart(3, '0')}</div>
                       </div>
                     </div>
                   </td>
                   <td className="px-8 py-6">
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Mail size={12} className="text-slate-300" /> {staff.email}</div>
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Phone size={12} className="text-slate-300" /> {staff.phone || '-'}</div>
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><Phone size={12} className="text-slate-300" /> {staff.phoneNumber || '-'}</div>
                     </div>
                   </td>
                   <td className="px-8 py-6 text-center">
@@ -192,15 +224,16 @@ export function StaffManagement() {
                     <Users size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-emerald-500 transition-colors" />
                     <input
                       type="text"
-                      className="w-full h-14 pl-12 pr-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
+                      className="w-full h-14 pl-12 pr-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       placeholder="e.g. Robert Smith"
                       value={newStaff.name}
                       onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+                      disabled={isSubmitting}
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="col-span-full space-y-2">
                   <label className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest ml-1">Email</label>
                   <div className="relative group">
                     <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-emerald-500 transition-colors" />
@@ -210,7 +243,11 @@ export function StaffManagement() {
                       placeholder="robert@pharmacare.com"
                       value={newStaff.email}
                       onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
+                      disabled={isSubmitting}
                     />
+                  </div>
+                  <div className="bg-blue-50/60 border border-blue-100/50 rounded-lg px-3 py-2 mt-3">
+                    <p className="text-[0.8rem] text-blue-700 font-medium">📧 A secure temporary password will be automatically generated and emailed to this address.</p>
                   </div>
                 </div>
 
@@ -220,58 +257,54 @@ export function StaffManagement() {
                     <Phone size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-emerald-500 transition-colors" />
                     <input
                       type="tel"
-                      className="w-full h-14 pl-12 pr-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
+                      className="w-full h-14 pl-12 pr-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       placeholder="+91 XXXXX XXXXX"
-                      value={newStaff.phone}
-                      onChange={(e) => setNewStaff({ ...newStaff, phone: e.target.value })}
+                      value={newStaff.phoneNumber}
+                      onChange={(e) => setNewStaff({ ...newStaff, phoneNumber: e.target.value })}
+                      disabled={isSubmitting}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest ml-1">Department Role</label>
-                  <div className="relative group">
-                    <Shield size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-emerald-500 transition-colors pointer-events-none" />
-                    <select
-                      className="w-full h-14 pl-12 pr-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all appearance-none cursor-pointer"
-                      value={newStaff.role}
-                      onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
-                    >
-                      <option value="admin">Admin</option>
-                      <option value="pharmacist">Pharmacist</option>
-                      <option value="inventory">Inventory Manager</option>
-                    </select>
-                  </div>
+                  <CustomDropdown
+                    label="Department Role"
+                    options={[
+                      { value: 'admin', label: 'Admin' },
+                      { value: 'pharmacist', label: 'Pharmacist' },
+                      { value: 'inventory', label: 'Inventory Manager' }
+                    ]}
+                    value={newStaff.role}
+                    onChange={(value) => setNewStaff({ ...newStaff, role: value })}
+                    disabled={isSubmitting}
+                  />
                 </div>
 
-                <div className="col-span-full space-y-2">
-                  <label className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest ml-1"> Password</label>
-                  <div className="relative group">
-                    <Check size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-emerald-500 transition-colors" />
-                    <input
-                      type="password"
-                      className="w-full h-14 pl-12 pr-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
-                      placeholder="••••••••"
-                      value={newStaff.password}
-                      onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
-                    />
-                  </div>
-                </div>
+
               </div>
             </div>
 
             <div className="px-10 py-8 bg-slate-50/50 border-t border-slate-50 flex items-center justify-between gap-6">
               <button
-                className="text-sm font-bold text-slate-400 hover:text-slate-900 transition-colors uppercase tracking-[0.2em]"
+                className="text-sm font-bold text-slate-400 hover:text-slate-900 transition-colors uppercase tracking-[0.2em] disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={() => setShowAdd(false)}
+                disabled={isSubmitting}
               >
                 Cancel
               </button>
               <button
-                className="flex-1 h-14 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-xl shadow-emerald-200 transition-all active:scale-95"
+                className="flex-1 h-14 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-xl shadow-emerald-200 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-emerald-600 flex items-center justify-center gap-3"
                 onClick={handleAddStaff}
+                disabled={isSubmitting}
               >
-                Add Staff
+                {isSubmitting ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Creating...</span>
+                  </>
+                ) : (
+                  "Add Staff"
+                )}
               </button>
             </div>
           </div>

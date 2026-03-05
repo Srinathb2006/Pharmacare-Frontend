@@ -17,6 +17,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useInventory } from "../contexts/InventoryContext.jsx";
 import { Pagination } from "./Pagination.jsx";
+import { CustomDropdown } from "./CustomDropdown.jsx";
 import { toast } from "sonner";
 
 export function InventoryDashboard() {
@@ -186,47 +187,38 @@ export function InventoryDashboard() {
                 </div>
 
                 <div className="space-y-4">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[0.7rem] font-bold text-gray-400 uppercase tracking-widest">Status</label>
-                    <select
-                      className="w-full h-10 px-3 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-medium"
-                      value={filterStatus}
-                      onChange={(e) => setFilterStatus(e.target.value)}
-                    >
-                      <option value="all">All Status</option>
-                      <option value="LOW STOCK">Low Stock</option>
-                      <option value="NEAR EXPIRY">Near Expiry</option>
-                      <option value="IN STOCK">In Stock</option>
-                    </select>
-                  </div>
+                  <CustomDropdown
+                    label="Status"
+                    options={[
+                      { value: 'all', label: 'All Status' },
+                      { value: 'LOW STOCK', label: 'Low Stock' },
+                      { value: 'NEAR EXPIRY', label: 'Near Expiry' },
+                      { value: 'IN STOCK', label: 'In Stock' }
+                    ]}
+                    value={filterStatus}
+                    onChange={setFilterStatus}
+                  />
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[0.7rem] font-bold text-gray-400 uppercase tracking-widest">Supplier</label>
-                    <select
-                      className="w-full h-10 px-3 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-medium"
-                      value={filterSupplier}
-                      onChange={(e) => setFilterSupplier(e.target.value)}
-                    >
-                      {suppliers.map((supplier, index) => (
-                        <option key={index} value={supplier}>
-                          {supplier === "all" ? "All Suppliers" : supplier}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <CustomDropdown
+                    label="Supplier"
+                    options={suppliers.map(supplier => ({
+                      value: supplier,
+                      label: supplier === 'all' ? 'All Suppliers' : supplier
+                    }))}
+                    value={filterSupplier}
+                    onChange={setFilterSupplier}
+                  />
 
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[0.7rem] font-bold text-gray-400 uppercase tracking-widest">Expiry</label>
-                    <select
-                      className="w-full h-10 px-3 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-medium"
-                      value={filterExpiry}
-                      onChange={(e) => setFilterExpiry(e.target.value)}
-                    >
-                      <option value="all">All</option>
-                      <option value="expiring">Expiring Soon</option>
-                      <option value="expired">Expired</option>
-                    </select>
-                  </div>
+                  <CustomDropdown
+                    label="Expiry"
+                    options={[
+                      { value: 'all', label: 'All' },
+                      { value: 'expiring', label: 'Expiring Soon' },
+                      { value: 'expired', label: 'Expired' }
+                    ]}
+                    value={filterExpiry}
+                    onChange={setFilterExpiry}
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mt-6">

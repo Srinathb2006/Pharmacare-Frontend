@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Save, Upload, Barcode, Calendar, Check, X, Tag } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Calendar, Check, X, Tag } from 'lucide-react';
 import { useInventory } from '../contexts/InventoryContext.jsx';
+import { CustomDropdown } from './CustomDropdown.jsx';
 import { api } from '../services/api.js';
 import { toast } from 'sonner';
 
@@ -44,30 +45,6 @@ export function AddBatch() {
     }, []);
 
     const [showSuggestions, setShowSuggestions] = useState(false);
-    const [useBarcode, setUseBarcode] = useState(false);
-    const [barcodeValue, setBarcodeValue] = useState("");
-
-    const handleBarcodeScan = () => {
-        if (barcodeValue.trim()) {
-            const mockLookup = {
-                "123456789": { name: "Paracetamol 500mg", batchNo: "BT007", category: "Pain Relief" },
-                "987654321": { name: "Amoxicillin 250mg", batchNo: "BT008", category: "Antibiotics" }
-            };
-            const found = mockLookup[barcodeValue];
-            if (found) {
-                setFormData({
-                    ...formData,
-                    name: found.name,
-                    batchNo: found.batchNo,
-                    category: found.category
-                });
-                toast.success(`Found: ${found.name}`);
-            } else {
-                toast.error("Barcode not found");
-            }
-            setBarcodeValue("");
-        }
-    };
 
     const filteredSuggestions = knownMedicines.filter(m =>
         m.toLowerCase().includes(formData.name.toLowerCase())
@@ -119,71 +96,38 @@ export function AddBatch() {
                             Medicine Identifiers
                         </h2>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div className="space-y-4">
-                                <label className="block text-sm font-bold text-slate-700 ml-1">Barcode Scanning (Optional)</label>
-                                <div className="bg-slate-50 p-5 rounded-2xl border-2 border-dashed border-slate-200 space-y-4">
-                                    <div
-                                        className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer font-bold text-sm transition-all border-2 ${useBarcode ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-lg shadow-emerald-100' : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'}`}
-                                        onClick={() => setUseBarcode(!useBarcode)}
-                                    >
-                                        <Barcode size={20} />
-                                        <span>{useBarcode ? "Scanner Active" : "Click to Enable Scanner"}</span>
-                                    </div>
-                                    {useBarcode && (
-                                        <div className="flex gap-2 animate-in slide-in-from-top-2 duration-300">
-                                            <input
-                                                type="text"
-                                                placeholder="Enter barcode..."
-                                                className="flex-1 px-4 py-3 bg-white border border-emerald-200 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
-                                                value={barcodeValue}
-                                                onChange={(e) => setBarcodeValue(e.target.value)}
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={handleBarcodeScan}
-                                                className="px-6 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-slate-800 transition-all active:scale-95 shadow-lg shadow-slate-200"
+                        <div className="space-y-4">
+                            <label className="block text-sm font-bold text-slate-700 ml-1">Medicine Name *</label>
+                            <div className="relative">
+                                <input
+                                    type="text"
+                                    placeholder="Search or type medicine name..."
+                                    className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium transition-all focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white"
+                                    value={formData.name}
+                                    onChange={(e) => {
+                                        setFormData({ ...formData, name: e.target.value });
+                                        setShowSuggestions(true);
+                                    }}
+                                    onFocus={() => setShowSuggestions(true)}
+                                    required
+                                />
+                                {showSuggestions && formData.name && (
+                                    <div className="absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-2xl mt-3 shadow-2xl z-50 max-h-64 overflow-y-auto overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 divide-y divide-slate-50">
+                                        {filteredSuggestions.map((m, i) => (
+                                            <div
+                                                key={i}
+                                                className="px-5 py-4 cursor-pointer hover:bg-emerald-50 hover:text-emerald-700 transition-all font-medium text-slate-700 flex items-center justify-between group"
+                                                onClick={() => {
+                                                    setFormData({ ...formData, name: m });
+                                                    setShowSuggestions(false);
+                                                }}
                                             >
-                                                Scan
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="space-y-4">
-                                <label className="block text-sm font-bold text-slate-700 ml-1">Medicine Name *</label>
-                                <div className="relative">
-                                    <input
-                                        type="text"
-                                        placeholder="Search or type medicine name..."
-                                        className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium transition-all focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white"
-                                        value={formData.name}
-                                        onChange={(e) => {
-                                            setFormData({ ...formData, name: e.target.value });
-                                            setShowSuggestions(true);
-                                        }}
-                                        onFocus={() => setShowSuggestions(true)}
-                                        required
-                                    />
-                                    {showSuggestions && formData.name && (
-                                        <div className="absolute top-full left-0 right-0 bg-white border border-slate-200 rounded-2xl mt-3 shadow-2xl z-50 max-h-64 overflow-y-auto overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 divide-y divide-slate-50">
-                                            {filteredSuggestions.map((m, i) => (
-                                                <div
-                                                    key={i}
-                                                    className="px-5 py-4 cursor-pointer hover:bg-emerald-50 hover:text-emerald-700 transition-all font-medium text-slate-700 flex items-center justify-between group"
-                                                    onClick={() => {
-                                                        setFormData({ ...formData, name: m });
-                                                        setShowSuggestions(false);
-                                                    }}
-                                                >
-                                                    {m}
-                                                    <Check size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
+                                                {m}
+                                                <Check size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -266,20 +210,12 @@ export function AddBatch() {
                             </div>
                         </div>
 
-                        <div className="space-y-4">
-                            <label className="block text-sm font-bold text-slate-700 ml-1">Supplier *</label>
-                            <select
-                                className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium transition-all focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 focus:bg-white"
-                                value={formData.supplierId}
-                                onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
-                                required
-                            >
-                                <option value="">Select Supplier</option>
-                                {suppliers.map(s => (
-                                    <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                            </select>
-                        </div>
+                        <CustomDropdown
+                            label="Supplier *"
+                            options={suppliers.map(s => ({ value: s.id, label: s.name }))}
+                            value={formData.supplierId}
+                            onChange={(value) => setFormData({ ...formData, supplierId: value })}
+                        />
                     </div>
 
                     <div className="flex flex-col sm:flex-row justify-end gap-4 mt-12 pt-10 border-t border-slate-50">

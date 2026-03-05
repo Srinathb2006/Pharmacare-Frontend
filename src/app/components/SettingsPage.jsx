@@ -17,13 +17,8 @@ export function SettingsPage() {
     expiryWarningDays: 90
   });
 
-  const [passwordRequests, setPasswordRequests] = useState([]);
-
   useEffect(() => {
     fetchSettings();
-    if (user?.role === 'admin') {
-      fetchPasswordRequests();
-    }
   }, [user]);
 
   const fetchSettings = async () => {
@@ -32,15 +27,6 @@ export function SettingsPage() {
       if (data) setSettings(data);
     } catch (error) {
       console.error("Failed to fetch settings:", error);
-    }
-  };
-
-  const fetchPasswordRequests = async () => {
-    try {
-      const data = await passwordService.getPending();
-      setPasswordRequests(data || []);
-    } catch (error) {
-      console.error("Failed to fetch password requests:", error);
     }
   };
 
@@ -53,16 +39,6 @@ export function SettingsPage() {
       toast.error("Failed to save settings");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleApproveReset = async (email) => {
-    try {
-      await passwordService.approve(email);
-      toast.success(`Password reset approved for ${email}`);
-      fetchPasswordRequests();
-    } catch (error) {
-      toast.error("Failed to approve reset");
     }
   };
 
@@ -92,17 +68,6 @@ export function SettingsPage() {
         >
           Notifications
         </button>
-        {user?.role === 'admin' && (
-          <button
-            className={`flex-1 sm:flex-none px-4 md:px-8 py-2.5 md:py-3 rounded-xl text-[0.65rem] font-black uppercase tracking-widest transition-all duration-200 ${tab === "resets"
-              ? "bg-white text-rose-600 shadow-md scale-105"
-              : "text-slate-500 hover:text-slate-900"
-              }`}
-            onClick={() => setTab("resets")}
-          >
-            Reset Requests
-          </button>
-        )}
       </div>
 
       {tab === "general" && (
@@ -182,8 +147,8 @@ export function SettingsPage() {
                 { key: "orderEnabled", label: "Order Alerts", desc: "Get notified for procurement orders" },
                 { key: "dailyEnabled", label: "Daily Alerts", desc: "Get notified for daily summaries" },
               ].map((item, index) => (
-                <div 
-                  key={index} 
+                <div
+                  key={index}
                   className="flex items-center justify-between p-6 bg-slate-50 border border-slate-100 rounded-3xl group hover:border-emerald-200 hover:bg-emerald-50/30 transition-all duration-200"
                 >
                   <div>
@@ -191,9 +156,9 @@ export function SettingsPage() {
                     <p className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest mt-1 group-hover:text-emerald-600 transition-colors duration-200">{item.desc}</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input 
-                      type="checkbox" 
-                      className="sr-only peer" 
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
                       checked={settings[item.key]}
                       onChange={(e) => setSettings({ ...settings, [item.key]: e.target.checked })}
                     />
@@ -235,55 +200,6 @@ export function SettingsPage() {
               {loading ? "Saving..." : "Save Settings"}
             </button>
           </div>
-        </div>
-      )}
-
-      {tab === "resets" && user?.role === 'admin' && (
-        <div className="bg-white p-6 md:p-12 rounded-[2rem] md:rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-200/40 animate-in fade-in duration-500">
-          <div className="flex items-center gap-6 mb-12 pb-10 border-b border-slate-50">
-            <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center shadow-lg shadow-rose-50">
-              <Key size={28} />
-            </div>
-            <div>
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight">Password Reset Requests</h2>
-              <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest">Approve staff password resets</p>
-            </div>
-          </div>
-
-          {passwordRequests.length === 0 ? (
-            <div className="py-20 text-center">
-              <div className="w-20 h-20 bg-slate-50 text-slate-300 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Clock size={40} />
-              </div>
-              <h3 className="text-xl font-bold text-slate-400">No pending requests</h3>
-              <p className="text-xs font-bold text-slate-300 uppercase tracking-widest mt-2">All staff accounts are currently secure</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {passwordRequests.map((req) => (
-                <div key={req.id} className="flex items-center justify-between p-6 bg-slate-50 border border-slate-100 rounded-3xl hover:border-rose-200 transition-all">
-                  <div className="flex items-center gap-5">
-                    <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-400 shadow-sm">
-                      <Clock size={24} />
-                    </div>
-                    <div>
-                      <div className="text-base font-black text-slate-900">{req.email}</div>
-                      <p className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-                        Requested: {new Date(req.requestedAt).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleApproveReset(req.email)}
-                    className="flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-xl font-bold text-[0.7rem] uppercase tracking-widest hover:bg-emerald-700 transition-all active:scale-95 shadow-lg shadow-emerald-200"
-                  >
-                    <CheckCircle size={14} />
-                    Approve Reset
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       )}
     </div>

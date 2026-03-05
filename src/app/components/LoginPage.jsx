@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Pill, Lock, Mail, Sparkles, ArrowLeft, ArrowRight } from "lucide-react";
+import { Pill, Lock, Mail, Sparkles, ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext.jsx";
-import { toast } from "sonner";
+import { useNavigate, Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
+import { notifyError } from "../../utils/notification.jsx";
 
 const loginSchema = yup.object({
   email: yup
@@ -19,7 +20,9 @@ const loginSchema = yup.object({
 
 export function LoginPage({ onNavigateBack }) {
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
+  const navigate = useNavigate();
 
   const {
     register,
@@ -33,9 +36,14 @@ export function LoginPage({ onNavigateBack }) {
     setLoading(true);
 
     try {
-      await login(data.email, data.password);
+      const result = await login(data.email, data.password);
+      
+      if (result.firstLogin) {
+        sessionStorage.setItem('tempEmail', result.email);
+        navigate('/change-password', { state: { email: result.email } });
+      }
     } catch (error) {
-      toast.error(error.message || "Invalid email or password. Please check your credentials.");
+      notifyError(error.message || "Invalid email or password. Please check your credentials.");
     } finally {
       setLoading(false);
     }
@@ -111,26 +119,36 @@ export function LoginPage({ onNavigateBack }) {
               <label htmlFor="password" className="text-sm font-bold text-slate-700">
                 Password
               </label>
-              <button
-                type="button"
-                className="text-xs font-bold text-emerald-600 hover:text-emerald-700 hover:scale-105 transition-all duration-200 active:scale-95"
-                onClick={() => toast.info("Please contact your administrator to reset your password")}
-                disabled={loading}
+              <Link
+                to="/forgot-password"
+                className="text-xs font-bold text-emerald-600 hover:text-emerald-700 hover:underline transition-all duration-200"
               >
-                Forgot?
-              </button>
+                Forgot Password?
+              </Link>
             </div>
             <div className="relative group">
               <Lock className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300 group-focus-within:text-emerald-500 transition-all duration-200 group-focus-within:scale-110" />
               <input
                 id="password"
-                type="password"
-                className={`w-full h-14 pl-14 pr-6 bg-slate-50 border rounded-2xl text-base font-medium transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white hover:border-slate-300 ${errors.password ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-200"
+                type={showPassword ? "text" : "password"}
+                className={`w-full h-14 pl-14 pr-14 bg-slate-50 border rounded-2xl text-base font-medium transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-white hover:border-slate-300 ${errors.password ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-200"
                   }`}
                 placeholder="Enter your password"
                 {...register("password")}
                 disabled={loading}
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-600 transition-colors duration-200 disabled:opacity-50"
+                disabled={loading}
+              >
+                {showPassword ? (
+                  <EyeOff className="w-5 h-5" />
+                ) : (
+                  <Eye className="w-5 h-5" />
+                )}
+              </button>
             </div>
             {errors.password && (
               <p className="text-red-500 text-xs font-semibold ml-1 mt-1">{errors.password.message}</p>
@@ -153,11 +171,11 @@ export function LoginPage({ onNavigateBack }) {
           </button>
 
           <div className="pt-6 border-t border-slate-100">
-            <div className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100/50">
-              <p className="text-[1rem] text-slate-500 leading-relaxed font-medium flex gap-3">
-                <span className="text-emerald-600 text-lg">ℹ️</span>
+            <div className="bg-slate-50/60 p-4 rounded-2xl border border-slate-100/50">
+              <p className="text-[0.95rem] text-slate-600 leading-relaxed font-medium flex gap-3">
+                <span className="text-slate-400 text-lg">ℹ️</span>
                 <span>
-                  User accounts are created and managed by the administrator.
+                  Your account has been securely provisioned by your administrator.
                 </span>
               </p>
             </div>

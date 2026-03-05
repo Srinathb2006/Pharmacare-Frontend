@@ -16,7 +16,7 @@ export function InventoryProvider({ children }) {
         setLoading(true);
         try {
             const data = await api.get('/api/medicines');
-            setInventoryData(data || []);
+            setInventoryData(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Failed to fetch inventory:', error);
             toast.error('Failed to load inventory data');

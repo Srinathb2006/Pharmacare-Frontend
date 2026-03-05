@@ -10,6 +10,7 @@ import {
   CreditCard
 } from "lucide-react";
 import { Pagination } from "./Pagination.jsx";
+import { CustomDropdown } from "./CustomDropdown.jsx";
 import { toast } from "sonner";
 import { api, paymentService } from "../services/api";
 import { loadRazorpay } from "../utils/razorpay.js";
@@ -601,16 +602,14 @@ export function SupplierManagement() {
                 value={newPO.poNumber}
                 onChange={e => setNewPO({ ...newPO, poNumber: e.target.value })}
               />
-              <select
-                className="w-full h-14 px-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all"
+              <CustomDropdown
+                label="Select Supplier"
+                options={suppliers
+                  .filter(s => (s.status || "Active") === "Active")
+                  .map(s => ({ value: s.id, label: s.name }))}
                 value={newPO.supplierId}
-                onChange={e => setNewPO({ ...newPO, supplierId: e.target.value })}
-              >
-                <option value="">Select Supplier</option>
-                {suppliers.filter(s => (s.status || "Active") === "Active").map(s => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
+                onChange={(value) => setNewPO({ ...newPO, supplierId: value })}
+              />
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1">
                   <label className="text-[0.6rem] font-bold text-slate-400 uppercase ml-2">Order Date</label>

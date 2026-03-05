@@ -1,8 +1,133 @@
 @import 'tailwindcss';
+@import 'animate.css';
 @import './fonts.css';
 @import './theme.css';
 
 html,
 body {
   height: 100%;
+}
+
+.health-toast {
+  border-radius: 14px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08) !important;
+  padding: 14px 18px !important;
+  border-left: 4px solid transparent !important;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  backdrop-filter: blur(12px);
+}
+
+.health-toast-title {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  color: #1f2937 !important;
+  letter-spacing: 0.3px;
+}
+
+.health-success {
+  border-left-color: #059669 !important;
+  background: linear-gradient(135deg, rgba(240, 253, 250, 0.98), rgba(236, 253, 245, 0.98)) !important;
+}
+
+.health-error {
+  border-left-color: #dc2626 !important;
+  background: linear-gradient(135deg, rgba(254, 242, 242, 0.98), rgba(253, 232, 232, 0.98)) !important;
+}
+
+.health-warning {
+  border-left-color: #d97706 !important;
+  background: linear-gradient(135deg, rgba(254, 252, 231, 0.98), rgba(253, 246, 178, 0.98)) !important;
+}
+
+.health-info {
+  border-left-color: #2563eb !important;
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.98), rgba(224, 242, 254, 0.98)) !important;
+}
+
+.health-dialog {
+  border-radius: 16px !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15) !important;
+  background: linear-gradient(135deg, #ffffff, #f9fafb) !important;
+}
+
+/* Premium Glass Toast Styles */
+.premium-toast {
+  border-radius: 16px !important;
+  backdrop-filter: blur(18px) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1) !important;
+  padding: 12px 16px !important;
+  border-left: 4px solid transparent !important;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+}
+
+.premium-toast-title {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #0f172a !important;
+  letter-spacing: 0.2px;
+}
+
+.premium-toast-icon {
+  margin-right: 10px !important;
+}
+
+.premium-toast.premium-success {
+  border-left-color: #059669 !important;
+}
+
+.premium-toast.premium-error {
+  border-left-color: #dc2626 !important;
+}
+
+.premium-toast.premium-warning {
+  border-left-color: #d97706 !important;
+}
+
+.premium-toast.premium-info {
+  border-left-color: #2563eb !important;
+}
+
+/* Premium Dialog Styles */
+.premium-dialog {
+  border-radius: 20px !important;
+  backdrop-filter: blur(12px) !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15) !important;
+  padding: 32px !important;
+}
+
+.premium-dialog .swal2-title {
+  color: #0f172a !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+
+.premium-dialog .swal2-html-container {
+  color: #4b5563 !important;
+  font-size: 14px !important;
+}
+
+.premium-confirm-btn {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  border-radius: 10px !important;
+  font-weight: 500 !important;
+  padding: 10px 24px !important;
+  transition: all 0.3s ease !important;
+}
+
+.premium-confirm-btn:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.3) !important;
+}
+
+.premium-cancel-btn {
+  background: #f3f4f6 !important;
+  color: #374151 !important;
+  border-radius: 10px !important;
+  font-weight: 500 !important;
+  padding: 10px 24px !important;
+  transition: all 0.3s ease !important;
+}
+
+.premium-cancel-btn:hover {
+  background: #e5e7eb !important;
 }

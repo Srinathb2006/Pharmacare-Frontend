@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CustomDropdown } from "./CustomDropdown.jsx";
 
 export function Pagination({
   currentPage,
@@ -63,18 +64,19 @@ export function Pagination({
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-3 pr-3 border-r border-slate-200">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Rows:</span>
-          <select
-            className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+          <CustomDropdown
+            options={[
+              { value: 10, label: '10' },
+              { value: 25, label: '25' },
+              { value: 50, label: '50' }
+            ]}
             value={rowsPerPage}
-            onChange={(e) => {
-              onRowsPerPageChange(Number(e.target.value));
+            onChange={(value) => {
+              onRowsPerPageChange(Number(value));
               onPageChange(1);
             }}
-          >
-            <option value={10}>10</option>
-            <option value={25}>25</option>
-            <option value={50}>50</option>
-          </select>
+            className="w-16"
+          />
         </div>
 
         <div className="flex items-center gap-1">

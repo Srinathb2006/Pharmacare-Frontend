@@ -9,6 +9,10 @@ import { SalesProvider } from './contexts/SalesContext.jsx';
 import { NotificationProvider, useNotifications } from './contexts/NotificationContext.jsx';
 import { LandingPage } from './components/LandingPage.jsx';
 import { LoginPage } from './components/LoginPage.jsx';
+import { ChangePassword } from './components/ChangePassword.jsx';
+import { ForgotPassword } from './components/ForgotPassword.jsx';
+import { ResetPassword } from './components/ResetPassword.jsx';
+import { setLogoutCallback } from './services/api.js';
 import { Sidebar } from './components/Sidebar.jsx';
 import { Bell, Trash2, CheckCircle, Clock } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard.jsx';
@@ -31,9 +35,10 @@ function Layout() {
 
   const isLandingPage = location.pathname === '/';
   const isLoginPage = location.pathname === '/login';
+  const isChangePasswordPage = location.pathname === '/change-password';
 
 
-  if (isLandingPage || isLoginPage) {
+  if (isLandingPage || isLoginPage || isChangePasswordPage) {
     return <Outlet />;
   }
 
@@ -201,9 +206,16 @@ function ProtectedRoute({ children, allowedRoles }) {
 }
 
 function MainApp() {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    setLogoutCallback(() => {
+      logout();
+      navigate('/login', { replace: true });
+    });
+  }, [logout, navigate]);
 
   useEffect(() => {
     if (isAuthenticated && (location.pathname === '/' || location.pathname === '/login')) {
@@ -217,6 +229,9 @@ function MainApp() {
     <Routes>
       <Route path="/" element={<LandingPage onNavigateToLogin={() => navigate('/login')} />} />
       <Route path="/login" element={<LoginPage onNavigateBack={() => navigate('/')} />} />
+      <Route path="/change-password" element={<ChangePassword />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>

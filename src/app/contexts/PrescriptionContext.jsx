@@ -16,7 +16,7 @@ export function PrescriptionProvider({ children }) {
         setLoading(true);
         try {
             const data = await api.get('/api/prescriptions');
-            setPrescriptions(data || []);
+            setPrescriptions(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Failed to fetch prescriptions:', error);
             setPrescriptions([]);
